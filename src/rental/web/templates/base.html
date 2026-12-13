@@ -24,7 +24,7 @@
     <a class="logo" href="{{ url('/') }}"><img src="/brand/logo.svg" alt="{{ company_name }}" height="40"></a>
     <nav aria-label="{{ _('Kryesore') }}">
       <a href="{{ url('/makinat') }}" {% if request.url.path.startswith("/makinat") %}aria-current="page"{% endif %}>{{ _("Makinat") }}</a>
-      {% if contact.phone %}<a class="header-phone" href="{{ contact.phone_href }}"><span aria-hidden="true">☎</span> {{ contact.phone }}</a>{% endif %}
+      {% if contact.phone %}<a class="header-phone" href="{{ contact.phone_href }}" aria-label="{{ contact.phone }}"><span aria-hidden="true">☎</span> <span class="phone-text">{{ contact.phone }}</span></a>{% endif %}
       {% set langs = lang_urls() %}
       {% if langs | length > 1 %}
       <span class="lang-switch" role="group" aria-label="{{ _('Gjuha') }}">

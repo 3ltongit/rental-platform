@@ -85,6 +85,9 @@ a.button, button {
 }
 a.button:hover, button:hover { background: var(--primary-hover); transform: translateY(-1px); }
 button[disabled] { opacity: .6; cursor: wait; transform: none; }
+/* Butoni dytësor: kornizë në ngjyrën e klientit, pa mbushje */
+a.button.button-ghost, button.button-ghost { background: transparent; color: var(--color-primary); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+a.button.button-ghost:hover, button.button-ghost:hover { background: var(--primary-softer); }
 
 label { display: flex; flex-direction: column; gap: .35rem; font-size: .9rem; font-weight: 500; color: var(--color-text); }
 input, select, textarea {
@@ -136,7 +139,10 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .car-card .photo { aspect-ratio: 16 / 10; background: var(--primary-softer); overflow: hidden; }
 .car-card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .car-card .body { display: flex; flex-direction: column; gap: .6rem; padding: 1.1rem 1.2rem 1.25rem; flex: 1; }
-.car-card h2 { margin: 0; }
+.car-card h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Etiketat rezervojnë dy rreshta: pika dhe çmimi bien në të njëjtën lartësi te çdo kartë. */
+.car-card .chips { min-height: calc(2 * 1.75rem + .4rem); align-content: flex-start; }
+.car-card .location { min-height: 1.35rem; }
 .car-card .location { font-size: .88rem; color: var(--color-muted); text-decoration: none; }
 .car-card .location:hover { color: var(--color-primary); }
 .car-card .footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: auto; padding-top: .4rem; }
@@ -302,6 +308,8 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .site-header nav a[aria-current="page"] { color: var(--color-primary); }
 .header-phone { border: 1px solid var(--color-border); white-space: nowrap; }
 @media (max-width: 520px) { .header-phone { font-size: .85rem; padding: .35rem .7rem !important; } }
+/* Telefona të vegjël: numri si ikonë (lidhja tel: mbetet) */
+@media (max-width: 480px) { .header-phone .phone-text { display: none; } .site-header nav { gap: .1rem; } }
 
 .site-footer { margin-top: 3rem; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 1.5rem; border-top: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: .95rem; }
 .footer-grid { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; }
@@ -335,40 +343,49 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .hero-search .small { font-size: .85rem; margin: 0; text-align: center; }
 
 .home-section { margin-top: clamp(2.5rem, 6vw, 4rem); }
-.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.1rem; }
-.section-head h2 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem); margin: 0; }
-.section-head a { font-weight: 600; text-decoration: none; white-space: nowrap; }
+/* Titujt e seksioneve: në qendër, me një fjali hyrëse */
+.section-head { text-align: center; max-width: 640px; margin: 0 auto 1.75rem; }
+.section-head h2 { font-size: clamp(1.45rem, 1.15rem + 1.2vw, 2rem); margin: 0 0 .4rem; letter-spacing: -.02em; }
+.section-head p { margin: 0; color: var(--color-muted); font-size: 1.02rem; }
+.section-more { display: flex; justify-content: center; margin-top: 1.75rem; }
 
-.category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+/* Kategoritë dhe pikat: të qendërzuara, sido që të jetë numri i tyre */
+.center-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; }
+.center-grid > * { flex: 0 1 270px; }
+
 .category-tile { padding: 0; overflow: hidden; text-decoration: none; color: var(--color-text); box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s; }
 .category-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
 .tile-photo { aspect-ratio: 16 / 9; background: var(--primary-softer); }
 .tile-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tile-body { display: grid; gap: .2rem; padding: .9rem 1.1rem 1.1rem; }
+.tile-body { display: grid; gap: .2rem; padding: 1rem 1.1rem 1.2rem; text-align: center; }
 .tile-body strong { font-size: 1.1rem; }
 .tile-body .muted { font-size: .88rem; }
 
 .benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
-.benefit { box-shadow: var(--shadow-sm); }
+.benefit { box-shadow: var(--shadow-sm); text-align: center; padding: 1.75rem 1.4rem; }
 .benefit h3 { font-size: 1.05rem; margin: .75rem 0 .35rem; }
 .benefit p { margin: 0; font-size: .95rem; }
-.benefit-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--primary-soft); color: var(--color-primary); font-weight: 800; font-size: 1.15rem; }
+.benefit-icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto; border-radius: 14px; background: var(--primary-soft); color: var(--color-primary); font-weight: 800; font-size: 1.15rem; }
 
-.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; counter-reset: none; }
-.steps li { position: relative; padding: 1.25rem 1.25rem 1.25rem 4.2rem; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
-.steps h3 { font-size: 1.05rem; margin: 0 0 .3rem; }
-.steps p { margin: 0; font-size: .95rem; }
-.step-no { position: absolute; left: 1.2rem; top: 1.2rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: #fff; font-weight: 700; }
+/* Hapat: numri sipër në qendër; një vijë i lidh (në desktop) */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; position: relative; }
+.steps::before { content: ""; position: absolute; top: 1.4rem; left: 16.66%; right: 16.66%; border-top: 2px dashed var(--primary-soft); }
+.steps li { position: relative; text-align: center; padding: 0 .75rem; }
+.steps h3 { font-size: 1.08rem; margin: 1rem 0 .35rem; }
+.steps p { margin: 0 auto; font-size: .95rem; max-width: 30ch; }
+.step-no { position: relative; width: 2.8rem; height: 2.8rem; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: #fff; font-weight: 700; font-size: 1.1rem; box-shadow: 0 0 0 6px var(--color-bg); }
+@media (max-width: 700px) {
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  .steps::before { display: none; }
+}
 
-.locations { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
-.location-card { display: grid; gap: .35rem; align-content: start; box-shadow: var(--shadow-sm); }
-.location-card .badge { justify-self: start; }
+.location-card { display: grid; gap: .35rem; align-content: start; justify-items: center; text-align: center; box-shadow: var(--shadow-sm); }
 .location-card a { text-decoration: none; font-weight: 500; }
 
-.contact-strip { margin-top: clamp(2.5rem, 6vw, 4rem); display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; background: var(--primary-softer); box-shadow: none; border: 1px solid var(--primary-soft); }
+.contact-strip { margin-top: clamp(2.5rem, 6vw, 4rem); display: grid; justify-items: center; text-align: center; gap: 1.25rem; padding: clamp(1.75rem, 4vw, 2.5rem); background: var(--primary-softer); box-shadow: none; border: 1px solid var(--primary-soft); }
 .contact-strip h2 { margin: 0 0 .25rem; }
 .contact-strip p { margin: 0; }
-.contact-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+.contact-actions { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: center; }
 .button-whatsapp, a.button.button-whatsapp { background: #25d366; box-shadow: 0 4px 14px rgb(37 211 102 / .3); }
 .button-whatsapp:hover, a.button.button-whatsapp:hover { background: #1ebe5a; }
 
@@ -397,3 +414,10 @@ label.compact select { padding: .45rem .6rem; font-size: .9rem; min-width: 9rem;
 .lang-switch { display: inline-flex; margin-left: .35rem; padding: .15rem; border: 1px solid var(--color-border); border-radius: 999px; }
 .site-header nav .lang-switch a { padding: .3rem .6rem; font-size: .8rem; font-weight: 600; letter-spacing: .04em; color: var(--color-muted); }
 .site-header nav .lang-switch a[aria-current="true"] { background: var(--color-primary); color: #fff; }
+
+/* Një kolonë (celular): s'ka fqinjë për t'u rreshtuar, kështu që s'rezervohet hapësirë. */
+@media (max-width: 600px) {
+  .car-card .chips { min-height: 0; }
+  .car-card .location:empty { display: none; }
+  .car-card .photo { aspect-ratio: 16 / 8; }
+}

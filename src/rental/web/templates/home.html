@@ -28,8 +28,11 @@
 {# ---------------------------------------------------------------- Kategoritë #}
 {% if category_cards | length > 1 %}
 <section class="home-section">
-  <div class="section-head"><h2>{{ _("Zgjidhni llojin e makinës") }}</h2></div>
-  <div class="category-grid">
+  <div class="section-head">
+    <h2>{{ _("Zgjidhni llojin e makinës") }}</h2>
+    <p>{{ _("Gjeni makinën që i përshtatet udhëtimit tuaj.") }}</p>
+  </div>
+  <div class="center-grid">
     {% for item in category_cards %}
     <a class="category-tile card" href="{{ url('/makinat') }}?kategoria={{ item.category.slug }}">
       <div class="tile-photo">
@@ -51,15 +54,19 @@
 <section class="home-section">
   <div class="section-head">
     <h2>{{ _("Makinat tona") }}</h2>
-    <a href="{{ url('/makinat') }}">{{ _("Shiko të gjitha →") }}</a>
+    <p>{{ _("Çmimet ditore; totali llogaritet sipas datave tuaja.") }}</p>
   </div>
   <div class="car-grid">{% for car in featured %}{% include "partials/car_card.html" %}{% endfor %}</div>
+  <div class="section-more"><a class="button button-ghost" href="{{ url('/makinat') }}">{{ _("Shiko të gjitha makinat") }}</a></div>
 </section>
 {% endif %}
 
 {# ---------------------------------------------------------------- Pse ne #}
 <section class="home-section">
-  <div class="section-head"><h2>{{ _("Pse me ne") }}</h2></div>
+  <div class="section-head">
+    <h2>{{ _("Pse me ne") }}</h2>
+    <p>{{ _("Qera e thjeshtë, pa befasi.") }}</p>
+  </div>
   <div class="benefits">
     <div class="benefit card"><span class="benefit-icon" aria-hidden="true">€</span>
       <h3>{{ _("Çmimi total që në fillim") }}</h3><p class="muted">{{ _("Shihni sa paguani, me shtesat dhe tarifat, para se të rezervoni.") }}</p></div>
@@ -76,7 +83,10 @@
 
 {# ---------------------------------------------------------------- Si funksionon #}
 <section class="home-section">
-  <div class="section-head"><h2>{{ _("Si funksionon") }}</h2></div>
+  <div class="section-head">
+    <h2>{{ _("Si funksionon") }}</h2>
+    <p>{{ _("Tre hapa, disa minuta.") }}</p>
+  </div>
   <ol class="steps">
     <li><span class="step-no">1</span><h3>{{ _("Zgjidhni datat") }}</h3><p class="muted">{{ _("Shihni menjëherë cilat makina janë të lira.") }}</p></li>
     <li><span class="step-no">2</span><h3>{{ _("Rezervoni online") }}</h3><p class="muted">{{ _("Zgjidhni makinën, shtesat dhe pikën e marrjes.") }}</p></li>
@@ -87,11 +97,14 @@
 {# ---------------------------------------------------------------- Pikat #}
 {% if locations %}
 <section class="home-section">
-  <div class="section-head"><h2>{{ _("Ku na gjeni") }}</h2></div>
-  <div class="locations">
+  <div class="section-head">
+    <h2>{{ _("Ku na gjeni") }}</h2>
+    <p>{{ _("Merrni dhe ktheni makinën ku ju përshtatet.") }}</p>
+  </div>
+  <div class="center-grid">
     {% for loc in locations %}
     <div class="location-card card">
-      <span class="badge badge-confirmed">{{ loc.kind | label }}</span>
+      <span class="card-eyebrow">{{ loc.kind | label }}</span>
       <strong>{{ loc.name | tr }}</strong>
       <span class="muted">{{ loc.city }}{% if loc.address %} · {{ loc.address }}{% endif %}</span>
       {% if loc.google_maps_url %}<a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener">{{ _("Hape në hartë →") }}</a>{% endif %}

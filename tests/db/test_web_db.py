@@ -267,7 +267,7 @@ async def test_list_filters_and_sorting(api: AsyncClient) -> None:
     )
 
     def names(html: str) -> list[str]:
-        return re.findall(r'<h2><a href="/makinat/\d+-[a-z0-9-]+">([^<]+)</a>', html)
+        return re.findall(r'<h2[^>]*><a href="/makinat/\d+-[a-z0-9-]+">([^<]+)</a>', html)
 
     async def get(**params: str) -> list[str]:
         return names((await api.get("/makinat", params=params, headers=HTMX)).text)

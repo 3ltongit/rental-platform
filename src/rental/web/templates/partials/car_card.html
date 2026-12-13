@@ -10,14 +10,14 @@
     {% else %}{% include "partials/car_placeholder.html" %}{% endif %}
   </a>
   <div class="body">
-    <p class="card-eyebrow">{{ car.category.name | tr }}</p>
-    <h2><a href="{{ detail }}">{{ car.brand }} {{ car.model }}</a> <small>{{ car.year }}</small></h2>
+    <p class="card-eyebrow">{{ car.category.name | tr }} · {{ car.year }}</p>
+    <h2 title="{{ car.brand }} {{ car.model }}"><a href="{{ detail }}">{{ car.brand }} {{ car.model }}</a></h2>
     <ul class="chips">
       <li>{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
       <li>{{ car.transmission | label }}</li>
       <li>{{ car.fuel | label }}</li>
     </ul>
-    {% if car.location %}<span class="location">📍 {{ car.location.name | tr }}</span>{% endif %}
+    <span class="location">{% if car.location %}📍 {{ car.location.name | tr }}{% endif %}</span>
     <div class="footer">
       {% if car.id in totals %}
       <p class="price">{{ totals[car.id] }} {{ currency }} <small>{{ _("gjithsej") }}</small></p>
