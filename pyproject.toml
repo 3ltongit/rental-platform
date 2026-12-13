@@ -1,0 +1,79 @@
+[project]
+name = "rental"
+version = "0.1.0"
+description = "Platformë për dhënien e makinave me qera (FastAPI + HTMX), e instalueshme për çdo klient."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.121",  # Depends(scope="function")
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29",
+    "alembic>=1.13",
+    "pydantic[email]>=2.8",
+    "pydantic-settings>=2.4",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "pillow>=11",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=5.0",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pre-commit>=3.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rental"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # emërtimet
+    "UP",       # sintaksë moderne
+    "B",        # bugbear
+    "SIM",      # thjeshtime
+    "ASYNC",    # gabime async
+    "S",        # siguria (bandit)
+    "RUF",
+]
+ignore = ["B008"]  # Depends() në parametra është standard në FastAPI
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "ASYNC240"]  # assert, sekrete testi, I/O sinkron në teste
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = ["db: teste me PostgreSQL të vërtetë (kërkojnë RENTAL_TEST_DATABASE_URL)"]
+
+[tool.coverage.run]
+source = ["rental"]
+branch = true

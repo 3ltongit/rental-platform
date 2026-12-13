@@ -1,0 +1,47 @@
+# Instalimi te serveri i një klienti.
+# Në server duhen vetëm: ky skedar, Caddyfile, .env dhe dosja branding/.
+services:
+  app:
+    # CI publikon vetëm tag-e versionesh (v1.2.3), jo :latest -> versioni duhet dhënë.
+    image: ${RENTAL_IMAGE:?vendose te .env}
+    env_file: .env
+    environment:
+      RENTAL_BRANDING_DIR: /app/branding
+      RENTAL_MEDIA_DIR: /app/media
+    volumes:
+      - ./branding:/app/branding:ro
+      - media:/app/media  # fotot e ngarkuara: ruhen edhe pas përditësimit të image-it
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rental}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?vendose te .env}
+      POSTGRES_DB: ${POSTGRES_DB:-rental}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rental}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?vendose te .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:

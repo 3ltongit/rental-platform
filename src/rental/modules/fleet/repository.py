@@ -1,0 +1,114 @@
+"""Vetëm këtu bëhen pyetjet për makinat. Shërbimi nuk shkruan SQL."""
+
+from collections.abc import Sequence
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rental.modules.fleet.models import Car, CarCategory, CarImage, Location
+
+
+class CarRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get(self, car_id: int) -> Car | None:
+        return await self.session.get(Car, car_id)
+
+    async def list_active(self) -> Sequence[Car]:
+        result = await self.session.scalars(
+            select(Car).where(Car.is_active.is_(True)).order_by(Car.daily_price)
+        )
+        return result.all()
+
+    async def exists_plate(self, plate: str) -> bool:
+        result = await self.session.scalar(select(Car.id).where(Car.plate == plate))
+        return result is not None
+
+    async def exists_vin(self, vin: str) -> bool:
+        result = await self.session.scalar(select(Car.id).where(Car.vin == vin))
+        return result is not None
+
+    async def category_exists(self, category_id: int) -> bool:
+        return await self.session.get(CarCategory, category_id) is not None
+
+    async def get_location(self, location_id: int) -> Location | None:
+        return await self.session.get(Location, location_id)
+
+    async def save(self, car: Car) -> Car:
+        self.session.add(car)
+        await self.session.flush()
+        return car
+
+
+class CategoryRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get(self, category_id: int) -> CarCategory | None:
+        return await self.session.get(CarCategory, category_id)
+
+    async def list_active(self) -> Sequence[CarCategory]:
+        result = await self.session.scalars(
+            select(CarCategory)
+            .where(CarCategory.is_active.is_(True))
+            .order_by(CarCategory.sort_order, CarCategory.id)
+        )
+        return result.all()
+
+    async def exists_slug(self, slug: str) -> bool:
+        result = await self.session.scalar(select(CarCategory.id).where(CarCategory.slug == slug))
+        return result is not None
+
+    async def save(self, category: CarCategory) -> CarCategory:
+        self.session.add(category)
+        await self.session.flush()
+        return category
+
+
+class LocationRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get(self, location_id: int) -> Location | None:
+        return await self.session.get(Location, location_id)
+
+    async def list_active(self) -> Sequence[Location]:
+        result = await self.session.scalars(
+            select(Location)
+            .where(Location.is_active.is_(True))
+            .order_by(Location.sort_order, Location.id)
+        )
+        return result.all()
+
+    async def save(self, location: Location) -> Location:
+        self.session.add(location)
+        await self.session.flush()
+        return location
+
+
+class CarImageRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def car_exists(self, car_id: int) -> bool:
+        return await self.session.get(Car, car_id) is not None
+
+    async def count(self, car_id: int) -> int:
+        result = await self.session.scalar(
+            select(func.count()).select_from(CarImage).where(CarImage.car_id == car_id)
+        )
+        return result or 0
+
+    async def get(self, car_id: int, image_id: int) -> CarImage | None:
+        image = await self.session.get(CarImage, image_id)
+        return image if image is not None and image.car_id == car_id else None
+
+    async def save(self, image: CarImage) -> CarImage:
+        self.session.add(image)
+        await self.session.flush()
+        return image
+
+    async def delete(self, image: CarImage) -> None:
+        await self.session.delete(image)
+        await self.session.flush()

@@ -1,0 +1,93 @@
+"""Pika e hyrjes: `uvicorn --factory rental.main:create_app`."""
+
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from importlib.metadata import version
+
+from fastapi import APIRouter, FastAPI
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+
+from rental.core.config import Settings, get_settings
+from rental.core.database import create_engine, create_sessionmaker
+from rental.core.exceptions import register_exception_handlers
+from rental.core.templates import DEFAULT_TEMPLATES, create_templates
+from rental.modules.bookings import api as bookings_api
+from rental.modules.bookings import jobs as bookings_jobs
+from rental.modules.fleet import api as fleet_api
+from rental.modules.fleet import web as fleet_web
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    engine = create_engine(settings.database_url, echo=settings.debug)
+    sessionmaker = create_sessionmaker(engine)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        tasks: list[asyncio.Task[None]] = []
+        if settings.pending_expiry_hours:
+            max_age = timedelta(hours=settings.pending_expiry_hours)
+            tasks.append(
+                asyncio.create_task(
+                    bookings_jobs.run_periodically(
+                        lambda: bookings_jobs.expire_pending_bookings(sessionmaker, max_age),
+                        bookings_jobs.EXPIRY_CHECK_INTERVAL,
+                    )
+                )
+            )
+        yield
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await engine.dispose()
+
+    app = FastAPI(
+        title=f"{settings.company_name} API",
+        version=version("rental"),
+        debug=settings.debug,
+        lifespan=lifespan,
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
+    app.state.settings = settings
+    app.state.sessionmaker = sessionmaker
+    app.state.templates = create_templates(settings)
+
+    register_exception_handlers(app)
+
+    # JSON API: për aplikacionin celular dhe integrime.
+    api_v1 = APIRouter(prefix="/api/v1")
+    api_v1.include_router(fleet_api.router)
+    api_v1.include_router(fleet_api.categories_router)
+    api_v1.include_router(fleet_api.locations_router)
+    api_v1.include_router(bookings_api.router)
+    api_v1.include_router(bookings_api.admin_router)
+    api_v1.include_router(bookings_api.extras_router)
+    app.include_router(api_v1)
+
+    # Faqet web (HTML + HTMX).
+    app.include_router(fleet_web.router)
+
+    @app.get("/", include_in_schema=False)
+    async def home() -> RedirectResponse:
+        return RedirectResponse("/makinat")
+
+    # Skedarët statikë: të përbashkët + ata të klientit (logo, theme.css).
+    app.mount("/static", StaticFiles(directory=DEFAULT_TEMPLATES.parent / "static"), "static")
+    # Fotot e ngarkuara (makinat etj.).
+    settings.media_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/media", StaticFiles(directory=settings.media_dir), "media")
+    branding_static = settings.branding_dir / "static"
+    if branding_static.is_dir():
+        app.mount("/brand", StaticFiles(directory=branding_static), "brand")
+
+    @app.get("/health", tags=["system"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "version": app.version}
+
+    return app

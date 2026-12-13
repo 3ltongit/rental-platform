@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Makinat – {{ company_name }}{% endblock %}
+{% block content %}
+<h1>Makinat tona</h1>
+
+<button hx-get="/makinat" hx-target="#car-list" hx-swap="innerHTML">Rifresko</button>
+
+<div id="car-list">
+  {% include "partials/car_list.html" %}
+</div>
+{% endblock %}

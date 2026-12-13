@@ -1,0 +1,156 @@
+import secrets
+from collections.abc import Sequence
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Protocol
+
+from sqlalchemy.dialects.postgresql import Range
+
+from rental.core.exceptions import ConflictError, DomainError, NotFoundError
+from rental.modules.bookings.models import Booking, BookingExtra, BookingStatus, Extra
+from rental.modules.bookings.pricing import calculate_price, extra_total, rental_days
+from rental.modules.bookings.repository import DuplicateReferenceError
+from rental.modules.bookings.schemas import BookingCreate, ExtraChoice
+from rental.modules.customers.service import CustomerService
+from rental.modules.fleet.models import Car, Location
+from rental.modules.fleet.service import FleetService
+
+
+class BookingRepositoryProtocol(Protocol):
+    async def is_car_available(self, car_id: int, start: datetime, end: datetime) -> bool: ...
+    async def get_extras(self, extra_ids: Sequence[int]) -> Sequence[Extra]: ...
+    async def add(self, booking: Booking) -> Booking: ...
+
+
+# 8 shifra hex = ~4 miliardë kombinime. Përplasjet janë shumë të rralla,
+# por të mundshme: provojmë me një referencë të re disa herë.
+REFERENCE_ATTEMPTS = 5
+
+
+def _new_reference() -> str:
+    return secrets.token_hex(4).upper()  # p.sh. "9F3A1C07"
+
+
+def _years_between(start: date, end: date) -> int:
+    """Vite të plota nga `start` deri në `end` (mosha, vjetërsia e patentës)."""
+    return end.year - start.year - ((end.month, end.day) < (start.month, start.day))
+
+
+def check_driver(car: Car, birth_date: date, license_issued_on: date, on: date) -> None:
+    """Mosha dhe vjetërsia e patentës në datën `on` sipas rregullave të makinës."""
+    if _years_between(birth_date, on) < car.effective_min_driver_age:
+        raise DomainError(
+            f"Shoferi duhet të jetë të paktën {car.effective_min_driver_age} vjeç për këtë makinë."
+        )
+    if _years_between(license_issued_on, on) < car.effective_min_license_years:
+        raise DomainError(
+            f"Patenta duhet të jetë të paktën {car.effective_min_license_years} vjeçare "
+            "për këtë makinë."
+        )
+
+
+def location_fees(pickup: Location | None, dropoff: Location | None) -> Decimal:
+    """Marrje dhe kthim në të njëjtën pikë -> tarifa paguhet një herë."""
+    locations = {loc.id: loc for loc in (pickup, dropoff) if loc is not None}
+    return sum((loc.fee for loc in locations.values()), Decimal(0))
+
+
+class BookingService:
+    def __init__(
+        self,
+        repo: BookingRepositoryProtocol,
+        fleet: FleetService,
+        customers: CustomerService,
+        currency: str,
+    ) -> None:
+        self.repo = repo
+        # Modulet komunikojnë përmes shërbimeve, jo repository-ve.
+        self.fleet = fleet
+        self.customers = customers
+        self.currency = currency
+
+    async def create_booking(self, data: BookingCreate, *, now: datetime) -> Booking:
+        if data.pickup_at < now:
+            raise DomainError("Koha e marrjes nuk mund të jetë në të kaluarën.")
+        car = await self.fleet.get_car(data.car_id)
+        check_driver(
+            car, data.driver.birth_date, data.driver.license_issued_on, data.pickup_at.date()
+        )
+        pickup = await self.fleet.get_location(data.pickup_location_id)
+        dropoff = await self.fleet.get_location(data.dropoff_location_id)
+        if not await self.repo.is_car_available(car.id, data.pickup_at, data.return_at):
+            raise ConflictError("Makina nuk është e lirë në këto data.")
+
+        days = rental_days(data.pickup_at, data.return_at)
+        extras = await self._booking_extras(data.extras, days)
+        price = calculate_price(
+            car.daily_price,
+            data.pickup_at,
+            data.return_at,
+            location_fees=location_fees(pickup, dropoff),
+            extras_total=sum((e.total for e in extras), Decimal(0)),
+        )
+        customer = await self.customers.get_or_create(data.customer)
+
+        booking = Booking(
+            car_id=car.id,
+            customer_id=customer.id,
+            pickup_location_id=data.pickup_location_id,
+            dropoff_location_id=data.dropoff_location_id,
+            period=Range(data.pickup_at, data.return_at, bounds="[)"),
+            car_period=Range(data.pickup_at, data.return_at, bounds="[)"),
+            status=BookingStatus.PENDING,
+            source=data.source,
+            driver_name=data.driver.full_name,
+            driver_birth_date=data.driver.birth_date,
+            driver_license_number=data.driver.license_number,
+            driver_license_issued_on=data.driver.license_issued_on,
+            driver_license_country=data.driver.license_country,
+            flight_number=data.flight_number,
+            customer_notes=data.notes,
+            currency=self.currency,
+            daily_price=car.daily_price,
+            rental_days=price.days,
+            base_price=price.base_price,
+            discount=price.discount,
+            location_fees=price.location_fees,
+            extras_total=price.extras_total,
+            total_price=price.total,
+            deposit=car.effective_deposit,
+            daily_km_limit=car.daily_km_limit,
+            extra_km_price=car.extra_km_price,
+            full_tank_price=car.full_tank_price,
+            extras=extras,
+        )
+        for _ in range(REFERENCE_ATTEMPTS):
+            booking.reference = _new_reference()
+            try:
+                return await self.repo.add(booking)
+            except DuplicateReferenceError:
+                continue
+        raise RuntimeError("Nuk u gjenerua dot një referencë unike për rezervimin.")
+
+    async def _booking_extras(
+        self, choices: Sequence[ExtraChoice], days: int
+    ) -> list[BookingExtra]:
+        found = {e.id: e for e in await self.repo.get_extras([c.extra_id for c in choices])}
+        result = []
+        for choice in choices:
+            extra = found.get(choice.extra_id)
+            if extra is None or not extra.is_active:
+                raise NotFoundError("Shërbimi shtesë nuk u gjet.")
+            if choice.quantity > extra.max_quantity:
+                raise DomainError(f"Mund të zgjidhni deri në {extra.max_quantity} copë.")
+            result.append(
+                BookingExtra(
+                    extra_id=extra.id,
+                    quantity=choice.quantity,
+                    pricing=extra.pricing,
+                    unit_price=extra.price,
+                    max_total=extra.max_total,
+                    total=extra_total(
+                        extra.pricing, extra.price, choice.quantity, days, extra.max_total
+                    ),
+                )
+            )
+        return result

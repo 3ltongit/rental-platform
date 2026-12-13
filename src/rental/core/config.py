@@ -1,0 +1,51 @@
+"""Konfigurimi i aplikacionit.
+
+Gjithçka që ndryshon nga një klient te tjetri vjen nga variablat e mjedisit (`.env`),
+jo nga kodi. Kështu i njëjti image Docker shërben për të gjithë klientët.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="RENTAL_",
+        extra="ignore",
+    )
+
+    # Aplikacioni
+    environment: Literal["dev", "test", "prod"] = "dev"
+    debug: bool = False
+    # Mbron endpoint-et e shkrimit (header `X-API-Key`) derisa të ketë llogari përdoruesish.
+    admin_api_key: SecretStr
+
+    # Klienti (branding)
+    company_name: str = "Rent a Car"
+    default_language: str = "sq"
+    currency: str = "EUR"
+    branding_dir: Path = Path("branding")
+
+    # Fotot e ngarkuara (shërbehen te /media). Në Docker: volum i përhershëm.
+    media_dir: Path = Path("media")
+    max_upload_mb: int = Field(default=10, ge=1, le=50)
+
+    # Infrastruktura
+    database_url: str = "postgresql+asyncpg://rental:rental@localhost:5432/rental"
+
+    # Rezervimet "pending" që s'konfirmohen brenda kësaj kohe anulohen automatikisht
+    # dhe makina lirohet. 0 = mos i anulo kurrë.
+    pending_expiry_hours: int = Field(default=24, ge=0)
+
+    # Pagesat: shto emrin këtu kur shtohet një ofrues i ri te payments/providers.
+    payment_provider: Literal["cash"] = "cash"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # vlerat vijnë nga mjedisi (.env)

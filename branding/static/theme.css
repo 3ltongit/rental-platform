@@ -1,0 +1,5 @@
+/* Branding i klientit: ndrysho vetëm këtu ngjyrat dhe fontin. */
+:root {
+  --color-primary: #c2410c;
+  --font-family: "Inter", system-ui, sans-serif;
+}

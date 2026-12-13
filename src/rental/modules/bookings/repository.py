@@ -1,0 +1,145 @@
+from collections.abc import Sequence
+from datetime import datetime
+
+from sqlalchemy import Select, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rental.core.exceptions import ConflictError
+from rental.modules.bookings.models import BLOCKING_STATUSES, Booking, BookingStatus, Extra
+from rental.modules.bookings.schemas import BookingFilters
+from rental.modules.customers.models import Customer
+
+
+class DuplicateReferenceError(Exception):
+    """Referenca e gjeneruar ekziston tashmë. Shërbimi provon me një tjetër."""
+
+
+class BookingRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def is_car_available(
+        self, car_id: int, start: datetime, end: datetime, *, exclude_id: int | None = None
+    ) -> bool:
+        """`exclude_id`: rezervimi që po ndryshohet nuk konflikton me veten."""
+        overlap = select(Booking.id).where(
+            Booking.car_id == car_id,
+            Booking.status.in_(BLOCKING_STATUSES),
+            Booking.car_period.overlaps(Range(start, end, bounds="[)")),
+        )
+        if exclude_id is not None:
+            overlap = overlap.where(Booking.id != exclude_id)
+        taken = await self.session.scalar(select(exists(overlap)))
+        return not taken
+
+    async def get(self, booking_id: int) -> Booking | None:
+        return await self.session.get(Booking, booking_id)
+
+    async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
+        """Rezervimet sipas filtrave + numri total (për faqosjen)."""
+        query = self._filtered(filters)
+        total = await self.session.scalar(select(func.count()).select_from(query.subquery()))
+        ordering = {
+            "pickup_asc": func.lower(Booking.period).asc(),
+            "pickup_desc": func.lower(Booking.period).desc(),
+            "created_desc": Booking.created_at.desc(),
+        }[filters.order]
+        result = await self.session.scalars(
+            query.order_by(ordering, Booking.id.desc()).limit(filters.limit).offset(filters.offset)
+        )
+        return result.all(), total or 0
+
+    def _filtered(self, filters: BookingFilters) -> Select[Booking]:
+        query = select(Booking)
+        if filters.status:
+            query = query.where(Booking.status.in_(filters.status))
+        if filters.car_id is not None:
+            query = query.where(Booking.car_id == filters.car_id)
+        if filters.customer_id is not None:
+            query = query.where(Booking.customer_id == filters.customer_id)
+        if filters.from_ or filters.to:
+            # Kufi bosh = i pafund nga ajo anë.
+            query = query.where(
+                Booking.period.overlaps(Range(filters.from_, filters.to, bounds="[)"))
+            )
+        if filters.q:
+            pattern = f"%{filters.q.strip()}%"
+            query = query.join(Customer, Customer.id == Booking.customer_id).where(
+                or_(
+                    Booking.reference.ilike(pattern),
+                    Booking.driver_name.ilike(pattern),
+                    Customer.email.ilike(pattern),
+                    Customer.full_name.ilike(pattern),
+                )
+            )
+        return query
+
+    async def expire_pending(self, created_before: datetime, now: datetime, reason: str) -> int:
+        """Anulon me një UPDATE të vetëm; i sigurt edhe kur ekzekutohet paralelisht."""
+        result = await self.session.execute(
+            update(Booking)
+            .where(Booking.status == BookingStatus.PENDING, Booking.created_at < created_before)
+            .values(status=BookingStatus.CANCELLED, cancelled_at=now, cancellation_reason=reason)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount or 0  # type: ignore[attr-defined]
+
+    async def save(self, booking: Booking) -> Booking:
+        try:
+            async with self.session.begin_nested():
+                self.session.add(booking)
+        except IntegrityError as exc:
+            _raise_if_overlap(exc)
+            raise
+        return booking
+
+    async def get_extras(self, extra_ids: Sequence[int]) -> Sequence[Extra]:
+        if not extra_ids:
+            return []
+        result = await self.session.scalars(select(Extra).where(Extra.id.in_(extra_ids)))
+        return result.all()
+
+    async def add(self, booking: Booking) -> Booking:
+        try:
+            # Savepoint: nëse INSERT-i dështon, kthehet mbrapsht vetëm ai,
+            # jo gjithë transaksioni. Kështu mund të provohet përsëri.
+            async with self.session.begin_nested():
+                self.session.add(booking)
+        except IntegrityError as exc:
+            error = str(exc.orig)
+            if "uq_bookings_reference" in error:
+                raise DuplicateReferenceError from exc
+            _raise_if_overlap(exc)
+            raise
+        return booking
+
+
+def _raise_if_overlap(exc: IntegrityError) -> None:
+    # Mbrojtja e fundit: kufizimi EXCLUDE kapi një rezervim të njëkohshëm.
+    if "no_overlapping_bookings" in str(exc.orig):
+        raise ConflictError("Makina sapo u rezervua nga dikush tjetër.") from exc
+
+
+class ExtraRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get(self, extra_id: int) -> Extra | None:
+        return await self.session.get(Extra, extra_id)
+
+    async def list_active(self) -> Sequence[Extra]:
+        result = await self.session.scalars(
+            select(Extra).where(Extra.is_active.is_(True)).order_by(Extra.sort_order, Extra.id)
+        )
+        return result.all()
+
+    async def exists_code(self, code: str) -> bool:
+        result = await self.session.scalar(select(Extra.id).where(Extra.code == code))
+        return result is not None
+
+    async def save(self, extra: Extra) -> Extra:
+        self.session.add(extra)
+        await self.session.flush()
+        return extra

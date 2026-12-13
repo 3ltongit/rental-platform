@@ -1,0 +1,367 @@
+"""Administrimi i rezervimeve: lista, konfirmimi, anulimi, dorëzimi dhe kthimi.
+
+Rrjedha e statuseve:
+
+    pending ──confirm──> confirmed ──pick_up──> active ──return_car──> completed
+       │                    │
+       └──────cancel────────┴──> cancelled
+
+Datat ndryshohen (reschedule) në pending/confirmed; në active vetëm data e kthimit.
+Makina ndërrohet (change_car) vetëm para marrjes: pending/confirmed.
+Gjatë qerasë (active) makina ndërrohet me swap_car: kthehet e vjetra, jepet e reja.
+
+Rezervimi i anuluar ose i përfunduar e liron makinën automatikisht
+(kufizimi në databazë mbulon vetëm pending/confirmed/active).
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Protocol
+
+from sqlalchemy.dialects.postgresql import Range
+
+from rental.core.exceptions import ConflictError, DomainError, NotFoundError
+from rental.modules.bookings.models import Booking, BookingCarSwap, BookingStatus
+from rental.modules.bookings.pricing import (
+    calculate_price,
+    extra_km_charge,
+    extra_total,
+    fuel_charge,
+    late_return_fee,
+    rental_days,
+)
+from rental.modules.bookings.schemas import (
+    BookingFilters,
+    ChangeCarIn,
+    HandoverIn,
+    RescheduleIn,
+    ReturnIn,
+    SwapCarIn,
+)
+from rental.modules.bookings.service import check_driver
+from rental.modules.fleet.service import FleetService
+
+S = BookingStatus
+
+# Nga cilat statuse lejohet çdo veprim.
+ALLOWED_FROM: dict[str, frozenset[BookingStatus]] = {
+    "confirm": frozenset({S.PENDING}),
+    "cancel": frozenset({S.PENDING, S.CONFIRMED}),
+    # Klienti që vjen direkt në zyrë: mund të dorëzohet edhe pa konfirmim të mëparshëm.
+    "pick_up": frozenset({S.PENDING, S.CONFIRMED}),
+    "return_car": frozenset({S.ACTIVE}),
+    "reschedule": frozenset({S.PENDING, S.CONFIRMED, S.ACTIVE}),
+    "change_car": frozenset({S.PENDING, S.CONFIRMED}),
+    "swap_car": frozenset({S.ACTIVE}),
+}
+
+
+@dataclass(frozen=True)
+class Leg:
+    """Një pjesë e qerasë me një makinë: nga dorëzimi (ose ndërrimi) deri në kthim."""
+
+    start_at: datetime
+    start_odometer_km: int
+    start_fuel_level: int
+    end_odometer_km: int
+    end_fuel_level: int
+    full_tank_price: Decimal | None
+
+
+def _current_leg_start(booking: Booking) -> tuple[datetime, int, int]:
+    """Kur, me sa km dhe sa karburant u dha makina që klienti ka tani."""
+    if booking.swaps:
+        last = booking.swaps[-1]
+        return last.swapped_at, last.to_odometer_km, last.to_fuel_level
+    assert booking.picked_up_at is not None  # noqa: S101 - statusi active e garanton
+    assert booking.pickup_odometer_km is not None  # noqa: S101
+    assert booking.pickup_fuel_level is not None  # noqa: S101
+    return booking.picked_up_at, booking.pickup_odometer_km, booking.pickup_fuel_level
+
+
+def _legs(booking: Booking, end_odometer_km: int, end_fuel_level: int) -> list[Leg]:
+    """Të gjitha pjesët e qerasë, e fundit mbyllet me vlerat e kthimit."""
+    assert booking.picked_up_at is not None  # noqa: S101
+    assert booking.pickup_odometer_km is not None  # noqa: S101
+    assert booking.pickup_fuel_level is not None  # noqa: S101
+    legs = []
+    start = (booking.picked_up_at, booking.pickup_odometer_km, booking.pickup_fuel_level)
+    for swap in booking.swaps:
+        legs.append(
+            Leg(*start, swap.from_odometer_km, swap.from_fuel_level, swap.from_full_tank_price)
+        )
+        start = (swap.swapped_at, swap.to_odometer_km, swap.to_fuel_level)
+    legs.append(Leg(*start, end_odometer_km, end_fuel_level, booking.full_tank_price))
+    return legs
+
+
+def _check_handback(booking: Booking, at: datetime, odometer_km: int, what: str) -> None:
+    """Makina që klienti ka tani kthehet: koha dhe km s'mund të shkojnë mbrapsht."""
+    start_at, start_km, _ = _current_leg_start(booking)
+    if at < start_at:
+        raise DomainError(f"Koha e {what} nuk mund të jetë para kohës së dorëzimit të makinës.")
+    if odometer_km < start_km:
+        raise DomainError(
+            f"Kilometrazhi në {what} ({odometer_km}) nuk mund të jetë më i vogël "
+            f"se në dorëzim ({start_km})."
+        )
+
+
+class BookingAdminRepositoryProtocol(Protocol):
+    async def get(self, booking_id: int) -> Booking | None: ...
+    async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]: ...
+    async def save(self, booking: Booking) -> Booking: ...
+    async def is_car_available(
+        self, car_id: int, start: datetime, end: datetime, *, exclude_id: int | None = None
+    ) -> bool: ...
+    async def expire_pending(self, created_before: datetime, now: datetime, reason: str) -> int: ...
+
+
+class BookingAdminService:
+    def __init__(self, repo: BookingAdminRepositoryProtocol, fleet: FleetService) -> None:
+        self.repo = repo
+        self.fleet = fleet
+
+    async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
+        return await self.repo.list(filters)
+
+    async def get(self, booking_id: int) -> Booking:
+        booking = await self.repo.get(booking_id)
+        if booking is None:
+            raise NotFoundError("Rezervimi nuk u gjet.")
+        return booking
+
+    async def confirm(self, booking_id: int) -> Booking:
+        booking = await self._get_for("confirm", booking_id)
+        booking.status = S.CONFIRMED
+        return await self.repo.save(booking)
+
+    async def cancel(self, booking_id: int, reason: str, *, now: datetime) -> Booking:
+        booking = await self._get_for("cancel", booking_id)
+        booking.status = S.CANCELLED
+        booking.cancelled_at = now
+        booking.cancellation_reason = reason
+        return await self.repo.save(booking)
+
+    async def pick_up(self, booking_id: int, data: HandoverIn, *, now: datetime) -> Booking:
+        booking = await self._get_for("pick_up", booking_id)
+        booking.status = S.ACTIVE
+        booking.picked_up_at = data.at or now
+        booking.pickup_odometer_km = data.odometer_km
+        booking.pickup_fuel_level = data.fuel_level
+        await self.fleet.record_odometer(booking.car_id, data.odometer_km)
+        return await self.repo.save(booking)
+
+    async def return_car(self, booking_id: int, data: ReturnIn, *, now: datetime) -> Booking:
+        booking = await self._get_for("return_car", booking_id)
+        returned_at = data.at or now
+        _check_handback(booking, returned_at, data.odometer_km, "kthimit")
+
+        # Km dhe karburanti llogariten për çdo makinë (nëse u ndërrua gjatë qerasë).
+        legs = _legs(booking, data.odometer_km, data.fuel_level)
+        driven_km = sum(leg.end_odometer_km - leg.start_odometer_km for leg in legs)
+        fuel = sum(
+            (
+                fuel_charge(leg.start_fuel_level, leg.end_fuel_level, leg.full_tank_price)
+                for leg in legs
+            ),
+            Decimal(0),
+        )
+        late = late_return_fee(booking.return_at, returned_at, booking.daily_price)
+
+        booking.status = S.COMPLETED
+        booking.returned_at = returned_at
+        booking.return_odometer_km = data.odometer_km
+        booking.return_fuel_level = data.fuel_level
+        booking.extra_km_charge = extra_km_charge(
+            driven_km, booking.daily_km_limit, booking.rental_days, booking.extra_km_price
+        )
+        booking.late_days = late.days
+        booking.late_fee = Decimal(0) if data.waive_late_fee else late.fee
+        booking.fuel_charge = Decimal(0) if data.waive_fuel_charge else fuel
+        await self.fleet.record_odometer(booking.car_id, data.odometer_km)
+        return await self.repo.save(booking)
+
+    async def swap_car(self, booking_id: int, data: SwapCarIn, *, now: datetime) -> Booking:
+        """Ndërrim gjatë qerasë: kthehet makina aktuale dhe jepet një tjetër."""
+        booking = await self._get_for("swap_car", booking_id)
+        at = data.at or now
+        if data.car_id == booking.car_id:
+            raise DomainError("Klienti e ka tashmë këtë makinë.")
+        if at >= booking.return_at:
+            raise DomainError("Ndërrimi duhet të ndodhë para orës së planifikuar të kthimit.")
+        _check_handback(booking, at, data.returned_odometer_km, "ndërrimit")
+
+        car = await self.fleet.get_car(data.car_id)  # vetëm makina aktive
+        check_driver(car, booking.driver_birth_date, booking.driver_license_issued_on, at.date())
+        if not await self.repo.is_car_available(
+            car.id, at, booking.return_at, exclude_id=booking.id
+        ):
+            raise ConflictError("Makina e re nuk është e lirë deri në kthimin e planifikuar.")
+
+        old_car = booking.car
+        booking.swaps.append(
+            BookingCarSwap(
+                from_car_id=old_car.id,
+                to_car_id=car.id,
+                swapped_at=at,
+                reason=data.reason,
+                from_odometer_km=data.returned_odometer_km,
+                from_fuel_level=data.returned_fuel_level,
+                from_full_tank_price=booking.full_tank_price,
+                to_odometer_km=data.odometer_km,
+                to_fuel_level=data.fuel_level,
+            )
+        )
+        # Makina e vjetër lirohet; e reja zihet vetëm nga ndërrimi deri në kthim.
+        booking.car_id = car.id
+        booking.car = car
+        booking.car_period = Range(at, booking.return_at, bounds="[)")
+        booking.full_tank_price = car.full_tank_price  # për karburantin në kthim
+        await self.fleet.record_odometer(old_car.id, data.returned_odometer_km)
+        await self.fleet.record_odometer(car.id, data.odometer_km)
+
+        self._add_note(
+            booking,
+            now,
+            f"Makina u ndërrua gjatë qerasë ({data.reason}): "
+            f"{old_car.brand} {old_car.model} ({old_car.plate}) -> "
+            f"{car.brand} {car.model} ({car.plate}). Çmimi nuk ndryshoi.",
+        )
+        return await self.repo.save(booking)
+
+    async def expire_pending(self, max_age: timedelta, *, now: datetime) -> int:
+        """Anulon rezervimet pending më të vjetra se `max_age`. Kthen sa u anuluan."""
+        hours = int(max_age.total_seconds() // 3600)
+        reason = f"Anuluar automatikisht: nuk u konfirmua brenda {hours} orësh."
+        return await self.repo.expire_pending(now - max_age, now, reason)
+
+    async def reschedule(self, booking_id: int, data: RescheduleIn, *, now: datetime) -> Booking:
+        """Ndryshon datat dhe rillogarit çmimin me çmimet e ngrira të rezervimit."""
+        booking = await self._get_for("reschedule", booking_id)
+        old_pickup, old_return, old_total = (
+            booking.pickup_at,
+            booking.return_at,
+            booking.total_price,
+        )
+
+        if booking.status is S.ACTIVE:
+            # Makina është te klienti: marrja ka ndodhur, ndryshohet vetëm kthimi.
+            if data.pickup_at != old_pickup:
+                raise DomainError("Makina është marrë: mund të ndryshohet vetëm data e kthimit.")
+            if data.return_at <= now:
+                raise DomainError("Data e re e kthimit duhet të jetë në të ardhmen.")
+        elif data.pickup_at < now:
+            raise DomainError("Koha e marrjes nuk mund të jetë në të kaluarën.")
+
+        car_since = booking.car_period.lower if booking.swaps else data.pickup_at
+        assert car_since is not None  # noqa: S101
+        available = await self.repo.is_car_available(
+            booking.car_id, car_since, data.return_at, exclude_id=booking.id
+        )
+        if not available:
+            raise ConflictError("Makina nuk është e lirë në datat e reja.")
+
+        price = calculate_price(
+            booking.daily_price,
+            data.pickup_at,
+            data.return_at,
+            location_fees=booking.location_fees,  # pikat nuk ndryshojnë
+            extras_total=self._reprice_extras(booking, data),
+        )
+        booking.period = Range(data.pickup_at, data.return_at, bounds="[)")
+        # Pas një ndërrimi gjatë qerasë, makina aktuale zihet nga ndërrimi, jo nga marrja.
+        booking.car_period = Range(car_since, data.return_at, bounds="[)")
+        booking.rental_days = price.days
+        booking.base_price = price.base_price
+        booking.discount = price.discount
+        booking.extras_total = price.extras_total
+        booking.total_price = price.total
+
+        self._add_note(
+            booking,
+            now,
+            "Datat u ndryshuan: "
+            f"{old_pickup:%Y-%m-%d %H:%M} deri {old_return:%Y-%m-%d %H:%M} -> "
+            f"{data.pickup_at:%Y-%m-%d %H:%M} deri {data.return_at:%Y-%m-%d %H:%M}. "
+            f"Totali: {old_total} -> {price.total} {booking.currency}.",
+        )
+        return await self.repo.save(booking)
+
+    async def change_car(self, booking_id: int, data: ChangeCarIn, *, now: datetime) -> Booking:
+        booking = await self._get_for("change_car", booking_id)
+        if data.car_id == booking.car_id:
+            raise DomainError("Rezervimi e ka tashmë këtë makinë.")
+        car = await self.fleet.get_car(data.car_id)  # vetëm makina aktive
+        check_driver(
+            car,
+            booking.driver_birth_date,
+            booking.driver_license_issued_on,
+            booking.pickup_at.date(),
+        )
+        available = await self.repo.is_car_available(
+            car.id, booking.pickup_at, booking.return_at, exclude_id=booking.id
+        )
+        if not available:
+            raise ConflictError("Makina e re nuk është e lirë në datat e rezervimit.")
+
+        old_car, old_total = booking.car, booking.total_price
+        # Të dyja: car_id përditësohet nga lidhja vetëm në flush.
+        booking.car_id = car.id
+        booking.car = car
+        booking.full_tank_price = car.full_tank_price  # varet nga rezervuari i makinës
+        if not data.keep_price:
+            booking.daily_price = car.daily_price
+            booking.deposit = car.effective_deposit
+            booking.daily_km_limit = car.daily_km_limit
+            booking.extra_km_price = car.extra_km_price
+            price = calculate_price(
+                car.daily_price,
+                booking.pickup_at,
+                booking.return_at,
+                location_fees=booking.location_fees,
+                extras_total=booking.extras_total,
+            )
+            booking.base_price = price.base_price
+            booking.discount = price.discount
+            booking.total_price = price.total
+
+        terms = "çmimi u ruajt" if data.keep_price else "çmimi u rillogarit"
+        self._add_note(
+            booking,
+            now,
+            f"Makina u ndërrua: {old_car.brand} {old_car.model} ({old_car.plate}) -> "
+            f"{car.brand} {car.model} ({car.plate}), {terms}. "
+            f"Totali: {old_total} -> {booking.total_price} {booking.currency}.",
+        )
+        return await self.repo.save(booking)
+
+    @staticmethod
+    def _add_note(booking: Booking, now: datetime, text: str) -> None:
+        note = f"[{now:%Y-%m-%d %H:%M}] {text}"
+        notes = booking.internal_notes
+        booking.internal_notes = f"{notes}\n{note}" if notes else note
+
+    @staticmethod
+    def _reprice_extras(booking: Booking, data: RescheduleIn) -> Decimal:
+        days = rental_days(data.pickup_at, data.return_at)
+        for item in booking.extras:
+            item.total = extra_total(
+                item.pricing, item.unit_price, item.quantity, days, item.max_total
+            )
+        return sum((item.total for item in booking.extras), Decimal(0))
+
+    async def update_notes(self, booking_id: int, internal_notes: str | None) -> Booking:
+        booking = await self.get(booking_id)
+        booking.internal_notes = internal_notes
+        return await self.repo.save(booking)
+
+    async def _get_for(self, action: str, booking_id: int) -> Booking:
+        booking = await self.get(booking_id)
+        if booking.status not in ALLOWED_FROM[action]:
+            raise ConflictError(
+                f"Veprimi nuk lejohet për një rezervim me status '{booking.status}'."
+            )
+        return booking

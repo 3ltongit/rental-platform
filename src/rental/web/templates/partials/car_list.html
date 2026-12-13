@@ -1,0 +1,17 @@
+{% for car in cars %}
+<article class="car-card">
+  {% if car.images %}
+  {% set photo = car.images[0] %}
+  <img src="/media/{{ photo.thumb_path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
+       width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy">
+  {% endif %}
+  <h2>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h2>
+  <p>{{ car.seats }} vende · {{ car.transmission.value }} · {{ car.fuel.value }}</p>
+  <p class="price">{{ car.daily_price }} {{ currency }} / ditë</p>
+  {% if car.location and car.location.google_maps_url %}
+    <a href="{{ car.location.google_maps_url }}" target="_blank" rel="noopener">📍 {{ car.location.name | tr }}</a>
+  {% endif %}
+</article>
+{% else %}
+<p>Nuk ka makina të disponueshme.</p>
+{% endfor %}
