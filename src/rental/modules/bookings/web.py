@@ -22,6 +22,7 @@ from pydantic import ValidationError
 from starlette.datastructures import FormData
 
 from rental.core.exceptions import DomainError, NotFoundError
+from rental.core.i18n import localized_path, request_lang, translate_error
 from rental.core.templates import is_htmx
 from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
 from rental.modules.bookings.models import Extra
@@ -69,6 +70,12 @@ class FormState:
     values: dict[str, str] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
     message: str | None = None
+
+
+def _localized(request: Request, path: str) -> str:
+    """Adresa brenda faqes në gjuhën e kërkesës ("/makinat" -> "/en/makinat")."""
+    default: str = request.app.state.settings.default_language
+    return localized_path(path, request_lang(request), default)
 
 
 def _templates(request: Request) -> Jinja2Templates:
@@ -248,9 +255,8 @@ async def car_page(
     if ref != car.slug:
         # Një adresë e vetme për çdo makinë (SEO); datat e zgjedhura ruhen.
         query = f"?{request.url.query}" if request.url.query else ""
-        return RedirectResponse(
-            f"/makinat/{car.slug}{query}", status_code=status.HTTP_301_MOVED_PERMANENTLY
-        )
+        target = _localized(request, f"/makinat/{car.slug}")
+        return RedirectResponse(f"{target}{query}", status_code=status.HTTP_301_MOVED_PERMANENTLY)
 
     if not nga or not deri:
         nga, deri = _default_period(_tz(request), datetime.now(UTC))
@@ -267,7 +273,8 @@ async def car_page(
         "totals": {},
         # Për ndarjen në rrjete sociale duhet adresë e plotë.
         "og_image": f"{str(request.base_url).rstrip('/')}/media/{cover.path}" if cover else None,
-        "canonical": f"{str(request.base_url).rstrip('/')}/makinat/{car.slug}",
+        "canonical": f"{str(request.base_url).rstrip('/')}"
+        + _localized(request, f"/makinat/{car.slug}"),
     }
     return _templates(request).TemplateResponse(request, "fleet/detail.html", context)
 
@@ -345,7 +352,7 @@ async def booking_quote(
                 now=now,
             )
         except DomainError as exc:
-            context["error"] = exc.message
+            context["error"] = translate_error(request, exc)
     return _templates(request).TemplateResponse(request, "booking/_quote.html", context)
 
 
@@ -390,6 +397,7 @@ async def booking_submit(
                     "email": values.get("email", ""),
                     "full_name": values.get("full_name", ""),
                     "phone": values.get("phone", ""),
+                    "language": request_lang(request),  # emailet në gjuhën e faqes
                 },
                 "driver": {
                     "full_name": values.get("full_name", ""),
@@ -410,7 +418,9 @@ async def booking_submit(
     try:
         booking = await service.create_booking(data, now=now)
     except DomainError as exc:
-        return await form_again(FormState(values, message=exc.message), exc.status_code)
+        return await form_again(
+            FormState(values, message=translate_error(request, exc)), exc.status_code
+        )
 
     context = {"booking": booking, "car": car, "email": data.customer.email}
     return templates.TemplateResponse(request, "booking/_confirmed.html", context)

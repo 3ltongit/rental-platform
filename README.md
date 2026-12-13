@@ -16,6 +16,19 @@ uv run uvicorn --factory rental.main:create_app --reload
 - Endpoint-et e shkrimit (p.sh. `POST /api/v1/cars`) kërkojnë header-in
   `X-API-Key: <RENTAL_ADMIN_API_KEY>`.
 
+## Gjuhët e faqes
+
+Faqja publike është shqip (`/makinat`) dhe anglisht (`/en/makinat`); paneli mbetet shqip.
+
+- Tekstet e faqes: burimi është shqipja te shabllonet (`{{ _("Makinat") }}`); përkthimet janë te
+  `src/rental/web/locales/en.json`. Një klient mund të ndryshojë çdo tekst (p.sh. sloganin) me
+  `branding/locales/en.json`, pa prekur kodin.
+- Teksti nga databaza (emrat, përshkrimet) shkruhet në panel për secilën gjuhë; kur mungon
+  anglishtja, shfaqet shqipja.
+- Testi `tests/unit/test_translations.py` dështon nëse një tekst i ri i faqes s'ka përkthim.
+- Gjuhë e tretë (p.sh. italisht): `RENTAL_SITE_LANGUAGES='["sq","en","it"]'`, `RENTAL_CONTENT_LANGUAGES`
+  njësoj, dhe `locales/it.json`.
+
 ## Paneli i adminit
 
 `/admin`, me llogari për çdo punonjës. Dy role:

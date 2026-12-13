@@ -60,12 +60,13 @@ def check_driver(car: Car, birth_date: date, license_issued_on: date, on: date) 
     """Mosha dhe vjetërsia e patentës në datën `on` sipas rregullave të makinës."""
     if _years_between(birth_date, on) < car.effective_min_driver_age:
         raise DomainError(
-            f"Shoferi duhet të jetë të paktën {car.effective_min_driver_age} vjeç për këtë makinë."
+            "Shoferi duhet të jetë të paktën {age} vjeç për këtë makinë.",
+            age=car.effective_min_driver_age,
         )
     if _years_between(license_issued_on, on) < car.effective_min_license_years:
         raise DomainError(
-            f"Patenta duhet të jetë të paktën {car.effective_min_license_years} vjeçare "
-            "për këtë makinë."
+            "Patenta duhet të jetë të paktën {years} vjeçare për këtë makinë.",
+            years=car.effective_min_license_years,
         )
 
 
@@ -212,7 +213,7 @@ class BookingService:
             if extra is None or not extra.is_active:
                 raise NotFoundError("Shërbimi shtesë nuk u gjet.")
             if choice.quantity > extra.max_quantity:
-                raise DomainError(f"Mund të zgjidhni deri në {extra.max_quantity} copë.")
+                raise DomainError("Mund të zgjidhni deri në {n} copë.", n=extra.max_quantity)
             result.append(
                 BookingExtra(
                     extra_id=extra.id,

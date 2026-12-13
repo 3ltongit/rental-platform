@@ -1,13 +1,13 @@
 <div class="confirmed card" role="status" tabindex="-1" hx-on::load="this.focus()">
   <div class="check" aria-hidden="true">✓</div>
-  <h2>Faleminderit! Rezervimi u regjistrua.</h2>
-  <p>Referenca juaj</p>
+  <h2>{{ _("Faleminderit! Rezervimi u regjistrua.") }}</h2>
+  <p>{{ _("Referenca juaj") }}</p>
   <p><span class="reference">{{ booking.reference }}</span></p>
   <ul>
     <li><strong>{{ car.brand }} {{ car.model }}</strong></li>
-    <li>{{ booking.pickup_at | local }} → {{ booking.return_at | local }} · {{ booking.rental_days }} ditë</li>
-    <li>Gjithsej <strong>{{ booking.total_price }} {{ booking.currency }}</strong> · depozitë {{ booking.deposit }} {{ booking.currency }}</li>
+    <li>{{ booking.pickup_at | local }} → {{ booking.return_at | local }} · {{ _n("{n} ditë", "{n} ditë", booking.rental_days) }}</li>
+    <li>{{ _("Gjithsej") }} <strong>{{ booking.total_price }} {{ booking.currency }}</strong> · {{ _("depozitë") }} {{ booking.deposit }} {{ booking.currency }}</li>
   </ul>
-  <p class="muted">Rezervimi pret konfirmimin nga stafi. Do t'ju kontaktojmë në <strong>{{ email }}</strong>.<br>
-     Ruajeni referencën: ju duhet për çdo pyetje.</p>
+  <p class="muted">{{ _("Rezervimi pret konfirmimin nga stafi. Do t'ju kontaktojmë në") }} <strong>{{ email }}</strong>.<br>
+     {{ _("Ruajeni referencën: ju duhet për çdo pyetje.") }}</p>
 </div>

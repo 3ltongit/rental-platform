@@ -1,14 +1,14 @@
 {% if error %}
-<div class="alert alert-error" role="alert">{{ error }}</div>
+<div class="alert alert-error" role="alert">{{ _(error) }}</div>
 {% elif quote %}
 {% set p = quote.price %}
 <table class="price-table">
-  <caption>Çmimi për {{ p.days }} {{ "ditë" }}</caption>
+  <caption>{{ _n("Çmimi për {n} ditë", "Çmimi për {n} ditë", p.days) }}</caption>
   <tr><td>{{ p.days }} × {{ quote.car.daily_price }} {{ currency }}</td><td>{{ p.base_price }} {{ currency }}</td></tr>
-  {% if p.discount > 0 %}<tr><td>Zbritje javore</td><td>−{{ p.discount }} {{ currency }}</td></tr>{% endif %}
-  {% if p.location_fees > 0 %}<tr><td>Tarifa e pikës</td><td>{{ p.location_fees }} {{ currency }}</td></tr>{% endif %}
-  {% for e in quote.extras %}<tr><td>Shtesë ({{ e.quantity }}×)</td><td>{{ e.total }} {{ currency }}</td></tr>{% endfor %}
-  <tr class="total"><th>Gjithsej</th><th>{{ p.total }} {{ currency }}</th></tr>
-  <tr class="deposit"><td>Depozitë, kthehet në dorëzim</td><td>{{ quote.deposit }} {{ currency }}</td></tr>
+  {% if p.discount > 0 %}<tr><td>{{ _("Zbritje javore") }}</td><td>−{{ p.discount }} {{ currency }}</td></tr>{% endif %}
+  {% if p.location_fees > 0 %}<tr><td>{{ _("Tarifa e pikës") }}</td><td>{{ p.location_fees }} {{ currency }}</td></tr>{% endif %}
+  {% for e in quote.extras %}<tr><td>{{ _("Shtesë") }} ({{ e.quantity }}×)</td><td>{{ e.total }} {{ currency }}</td></tr>{% endfor %}
+  <tr class="total"><th>{{ _("Gjithsej") }}</th><th>{{ p.total }} {{ currency }}</th></tr>
+  <tr class="deposit"><td>{{ _("Depozitë, kthehet në dorëzim") }}</td><td>{{ quote.deposit }} {{ currency }}</td></tr>
 </table>
 {% endif %}

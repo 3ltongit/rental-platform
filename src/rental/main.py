@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from rental.core.config import Settings, get_settings
 from rental.core.database import create_engine, create_sessionmaker
 from rental.core.exceptions import register_exception_handlers
+from rental.core.i18n import LanguageMiddleware, build_translators
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
 from rental.modules.bookings import admin_web as bookings_admin_web
 from rental.modules.bookings import api as bookings_api
@@ -59,9 +60,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker
-    app.state.templates = create_templates(settings)
+    app.state.translators = build_translators(
+        settings.site_languages, settings.default_language, settings.branding_dir
+    )
+    app.state.templates = create_templates(settings, app.state.translators)
 
     register_exception_handlers(app)
+    # /en/... -> rrugët e zakonshme me request.state.lang = "en" (shih core/i18n.py)
+    app.add_middleware(
+        LanguageMiddleware,
+        languages=settings.site_languages,
+        default=settings.default_language,
+    )
     register_auth(app)
 
     # JSON API: për aplikacionin celular dhe integrime.

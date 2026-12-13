@@ -5,13 +5,16 @@ Kështu një klient mund të ketë faqe kryesore të ndryshme pa prekur kodin e 
 """
 
 from pathlib import Path
+from typing import Any
 
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
-from jinja2 import ChoiceLoader, Environment, FileSystemLoader, select_autoescape
+from jinja2 import ChoiceLoader, Environment, FileSystemLoader, pass_context, select_autoescape
+from jinja2.runtime import Context
 
 from rental.core.config import Settings
 from rental.core.database import Translated
+from rental.core.i18n import Translator, build_translators, localized_path
 
 DEFAULT_TEMPLATES = Path(__file__).resolve().parent.parent / "web" / "templates"
 
@@ -65,7 +68,9 @@ LABELS = {
 }
 
 
-def create_templates(settings: Settings) -> Jinja2Templates:
+def create_templates(
+    settings: Settings, translators: dict[str, Translator] | None = None
+) -> Jinja2Templates:
     env = Environment(
         loader=ChoiceLoader(
             [
@@ -89,14 +94,65 @@ def create_templates(settings: Settings) -> Jinja2Templates:
         "address": settings.contact_address,
     }
 
-    def translate(value: Translated | None) -> str:
-        # Gjuha e parazgjedhur, përndryshe çfarëdo përkthimi që ekziston.
+    # ------------------------------------------------ Gjuhët (shih core/i18n.py)
+    default = settings.default_language
+    if translators is None:
+        translators = build_translators(settings.site_languages, default, settings.branding_dir)
+
+    def _lang(context: Context) -> str:
+        request = context.get("request")
+        lang = getattr(getattr(request, "state", None), "lang", default) if request else default
+        return lang if lang in translators else default
+
+    @pass_context
+    def gettext(context: Context, message: str, **params: Any) -> str:
+        return translators[_lang(context)].gettext(message, **params)
+
+    @pass_context
+    def ngettext(context: Context, singular: str, plural: str, n: int, **params: Any) -> str:
+        return translators[_lang(context)].ngettext(singular, plural, n, **params)
+
+    @pass_context
+    def url(context: Context, path: str) -> str:
+        """Lidhje brenda faqes në gjuhën aktuale: url("/makinat") -> "/en/makinat"."""
+        return localized_path(path, _lang(context), default)
+
+    @pass_context
+    def lang_urls(context: Context) -> list[dict[str, Any]]:
+        """E njëjta faqe (me filtrat/datat) në çdo gjuhë: për ndërruesin dhe hreflang."""
+        request = context["request"]
+        query = f"?{request.url.query}" if request.url.query else ""
+        current = _lang(context)
+        return [
+            {
+                "lang": lang,
+                "href": localized_path(request.url.path, lang, default) + query,
+                "path": localized_path(request.url.path, lang, default),
+                "current": lang == current,
+            }
+            for lang in settings.site_languages
+        ]
+
+    @pass_context
+    def translate(context: Context, value: Translated | None) -> str:
+        """Teksti nga databaza në gjuhën e faqes; përndryshe shqip; përndryshe çfarëdo ka."""
         if not value:
             return ""
-        return value.get(settings.default_language) or next(iter(value.values()))
+        lang = _lang(context)
+        return value.get(lang) or value.get(default) or next(iter(value.values()))
 
+    @pass_context
+    def label(context: Context, value: object) -> str:
+        code = str(getattr(value, "value", value))
+        return gettext(context, LABELS.get(code, code))
+
+    env.globals["_"] = gettext
+    env.globals["_n"] = ngettext
+    env.globals["url"] = url
+    env.globals["lang_urls"] = lang_urls
+    env.globals["current_lang"] = pass_context(_lang)
     env.filters["tr"] = translate
-    env.filters["label"] = lambda value: LABELS.get(str(value), str(value))
+    env.filters["label"] = label
     # Kohët ruhen në UTC; klientit i shfaqen në zonën e kompanisë.
     env.filters["local"] = lambda value, fmt="%d.%m.%Y %H:%M": value.astimezone(
         settings.tz

@@ -1,11 +1,14 @@
 <!doctype html>
-<html lang="{{ default_language }}">
+<html lang="{{ current_lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ company_name }}{% endblock %}</title>
-  <meta name="description" content="{% block description %}{{ company_name }}: {{ tagline }}{% endblock %}">
+  <meta name="description" content="{% block description %}{{ company_name }}: {{ _(tagline) }}{% endblock %}">
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  {# E njëjta faqe në gjuhët e tjera (për motorët e kërkimit) #}
+  {% for alt in lang_urls() %}<link rel="alternate" hreflang="{{ alt.lang }}" href="{{ request.base_url | string | trim('/') }}{{ alt.path }}">
+  {% endfor %}
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="/static/css/app.css">
   {# Ngjyrat/fontet e klientit mbishkruajnë variablat CSS #}
@@ -16,12 +19,18 @@
   <meta name="htmx-config" content='{"responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "4..", "swap": true, "error": false}, {"code": "...", "swap": false, "error": true}]}'>
 </head>
 <body>
-  <a class="skip-link" href="#main">Kalo te përmbajtja</a>
+  <a class="skip-link" href="#main">{{ _("Kalo te përmbajtja") }}</a>
   <header class="site-header">
-    <a class="logo" href="/"><img src="/brand/logo.svg" alt="{{ company_name }}" height="40"></a>
-    <nav aria-label="Kryesore">
-      <a href="/makinat" {% if request.url.path.startswith("/makinat") %}aria-current="page"{% endif %}>Makinat</a>
+    <a class="logo" href="{{ url('/') }}"><img src="/brand/logo.svg" alt="{{ company_name }}" height="40"></a>
+    <nav aria-label="{{ _('Kryesore') }}">
+      <a href="{{ url('/makinat') }}" {% if request.url.path.startswith("/makinat") %}aria-current="page"{% endif %}>{{ _("Makinat") }}</a>
       {% if contact.phone %}<a class="header-phone" href="{{ contact.phone_href }}"><span aria-hidden="true">☎</span> {{ contact.phone }}</a>{% endif %}
+      {% set langs = lang_urls() %}
+      {% if langs | length > 1 %}
+      <span class="lang-switch" role="group" aria-label="{{ _('Gjuha') }}">
+        {% for l in langs %}<a href="{{ l.href }}" hreflang="{{ l.lang }}" lang="{{ l.lang }}" {% if l.current %}aria-current="true"{% endif %}>{{ l.lang | upper }}</a>{% endfor %}
+      </span>
+      {% endif %}
     </nav>
   </header>
   <main id="main">{% block content %}{% endblock %}</main>
@@ -30,18 +39,18 @@
     <div class="footer-grid">
       <div>
         <p class="footer-brand">{{ company_name }}</p>
-        <p class="muted">{{ tagline }}</p>
+        <p class="muted">{{ _(tagline) }}</p>
       </div>
       <div>
-        <p class="footer-title">Faqja</p>
+        <p class="footer-title">{{ _("Faqja") }}</p>
         <ul>
-          <li><a href="/">Kreu</a></li>
-          <li><a href="/makinat">Të gjitha makinat</a></li>
+          <li><a href="{{ url('/') }}">{{ _("Kreu") }}</a></li>
+          <li><a href="{{ url('/makinat') }}">{{ _("Të gjitha makinat") }}</a></li>
         </ul>
       </div>
       {% if contact.phone or contact.email or contact.address or contact.whatsapp %}
       <div>
-        <p class="footer-title">Na kontaktoni</p>
+        <p class="footer-title">{{ _("Na kontaktoni") }}</p>
         <ul>
           {% if contact.phone %}<li><a href="{{ contact.phone_href }}">{{ contact.phone }}</a></li>{% endif %}
           {% if contact.whatsapp %}<li><a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a></li>{% endif %}
@@ -55,7 +64,7 @@
   </footer>
 
   {% if contact.whatsapp %}
-  <a class="whatsapp-fab" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener" aria-label="Na shkruani në WhatsApp">
+  <a class="whatsapp-fab" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener" aria-label="{{ _('Na shkruani në WhatsApp') }}">
     <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.7 5.8 5.2 2.2.9 3 1 4.1.8.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5l-.6-.4z"/></svg>
   </a>
   {% endif %}

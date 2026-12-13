@@ -1,6 +1,7 @@
 {#- Karta e një makine (lista, "makina të tjera"). Pret: car, period, totals. -#}
-{% set detail = "/makinat/" ~ car.slug ~ ("?nga=" ~ (period.nga | urlencode) ~ "&deri=" ~ (period.deri | urlencode) if period.valid else "") %}
-{% set book = "/rezervo/" ~ car.id ~ "?nga=" ~ (period.nga | urlencode) ~ "&deri=" ~ (period.deri | urlencode) %}
+{% set dates = "?nga=" ~ (period.nga | urlencode) ~ "&deri=" ~ (period.deri | urlencode) %}
+{% set detail = url("/makinat/" ~ car.slug) ~ (dates if period.valid else "") %}
+{% set book = url("/rezervo/" ~ car.id) ~ dates %}
 <article class="car-card">
   <a class="photo" href="{{ detail }}" tabindex="-1" aria-hidden="true">
     {% if car.images %}
@@ -12,18 +13,18 @@
     <p class="card-eyebrow">{{ car.category.name | tr }}</p>
     <h2><a href="{{ detail }}">{{ car.brand }} {{ car.model }}</a> <small>{{ car.year }}</small></h2>
     <ul class="chips">
-      <li>{{ car.seats }} vende</li>
+      <li>{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
       <li>{{ car.transmission | label }}</li>
       <li>{{ car.fuel | label }}</li>
     </ul>
     {% if car.location %}<span class="location">📍 {{ car.location.name | tr }}</span>{% endif %}
     <div class="footer">
       {% if car.id in totals %}
-      <p class="price">{{ totals[car.id] }} {{ currency }} <small>gjithsej</small></p>
+      <p class="price">{{ totals[car.id] }} {{ currency }} <small>{{ _("gjithsej") }}</small></p>
       {% else %}
-      <p class="price">{{ car.daily_price }} {{ currency }} <small>/ ditë</small></p>
+      <p class="price">{{ car.daily_price }} {{ currency }} <small>{{ _("/ ditë") }}</small></p>
       {% endif %}
-      <a class="button" href="{{ book }}">Rezervo</a>
+      <a class="button" href="{{ book }}">{{ _("Rezervo") }}</a>
     </div>
   </div>
 </article>

@@ -1,19 +1,89 @@
+"""Shabllonet në disa gjuhë: përkthimet, tekstet nga databaza, lidhjet."""
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
 from rental.core.config import Settings
+from rental.core.i18n import LanguageMiddleware, Translator, localized_path
 from rental.core.templates import create_templates
 
 
-def _tr(settings: Settings, value: dict[str, str] | None) -> str:
-    result: str = create_templates(settings).env.filters["tr"](value)
-    return result
+def _render(settings: Settings, source: str, lang: str = "sq", **context: Any) -> str:
+    env = create_templates(settings).env
+    request = SimpleNamespace(
+        state=SimpleNamespace(lang=lang),
+        url=SimpleNamespace(path="/makinat", query="kategoria=suv"),
+    )
+    return env.from_string(source).render(request=request, **context)
 
 
-def test_tr_uses_default_language(settings: Settings) -> None:
-    assert _tr(settings, {"en": "Airport", "sq": "Aeroporti"}) == "Aeroporti"
+def test_tr_uses_page_language_then_default_then_any(settings: Settings) -> None:
+    both = {"sq": "Aeroporti", "en": "Airport"}
+    assert _render(settings, "{{ v | tr }}", "sq", v=both) == "Aeroporti"
+    assert _render(settings, "{{ v | tr }}", "en", v=both) == "Airport"
+    assert _render(settings, "{{ v | tr }}", "en", v={"sq": "Zyra"}) == "Zyra"  # pa anglisht
+    assert _render(settings, "{{ v | tr }}", "en", v={"it": "Ufficio"}) == "Ufficio"
+    assert _render(settings, "{{ v | tr }}", "en", v=None) == ""
 
 
-def test_tr_falls_back_to_any_translation(settings: Settings) -> None:
-    assert _tr(settings, {"en": "Airport"}) == "Airport"
+def test_gettext_and_labels_follow_language(settings: Settings) -> None:
+    assert _render(settings, '{{ _("Makinat") }}', "sq") == "Makinat"
+    assert _render(settings, '{{ _("Makinat") }}', "en") == "Cars"
+    assert _render(settings, '{{ "diesel" | label }}', "en") == "Diesel"
+    assert _render(settings, '{{ "diesel" | label }}', "sq") == "Naftë"
 
 
-def test_tr_handles_missing_value(settings: Settings) -> None:
-    assert _tr(settings, None) == ""
+def test_plurals(settings: Settings) -> None:
+    source = '{{ _n("{n} makinë", "{n} makina", count) }}'
+    assert _render(settings, source, "sq", count=1) == "1 makinë"
+    assert _render(settings, source, "sq", count=3) == "3 makina"
+    assert _render(settings, source, "en", count=1) == "1 car"
+    assert _render(settings, source, "en", count=3) == "3 cars"
+
+
+def test_urls_keep_language_and_query(settings: Settings) -> None:
+    assert _render(settings, '{{ url("/makinat") }}', "en") == "/en/makinat"
+    assert _render(settings, '{{ url("/") }}', "en") == "/en"
+    assert _render(settings, '{{ url("/makinat") }}', "sq") == "/makinat"
+    links = _render(settings, "{% for l in lang_urls() %}{{ l.lang }}={{ l.href }};{% endfor %}")
+    assert links == "sq=/makinat?kategoria=suv;en=/en/makinat?kategoria=suv;"
+
+
+def test_translator_falls_back_to_source() -> None:
+    t = Translator({"Faleminderit": "Thank you", "Mosha {age}": "Age {age}"})
+    assert t.gettext("Faleminderit") == "Thank you"
+    assert t.gettext("Pa përkthim") == "Pa përkthim"
+    assert t.gettext("Mosha {age}", age=25) == "Age 25"
+
+
+@pytest.mark.parametrize(
+    ("path", "lang", "expected"),
+    [("/makinat", "en", "/en/makinat"), ("/", "en", "/en"), ("/makinat", "sq", "/makinat")],
+)
+def test_localized_path(path: str, lang: str, expected: str) -> None:
+    assert localized_path(path, lang, "sq") == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "route", "lang"),
+    [
+        ("/en/makinat/3-yaris", "/makinat/3-yaris", "en"),
+        ("/en", "/", "en"),
+        ("/en/", "/", "en"),
+        ("/makinat", "/makinat", "sq"),
+        ("/english", "/english", "sq"),  # vetëm segmenti i plotë "en"
+        ("/admin/en", "/admin/en", "sq"),
+        ("/en/admin", "/en/admin", "sq"),  # paneli s'ka version anglisht -> 404
+        ("/en/api/v1/cars", "/en/api/v1/cars", "sq"),
+    ],
+)
+async def test_language_middleware_strips_prefix(path: str, route: str, lang: str) -> None:
+    seen: dict[str, Any] = {}
+
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        seen.update(path=scope["path"], lang=scope["state"]["lang"])
+
+    await LanguageMiddleware(app, ["sq", "en"], "sq")({"type": "http", "path": path}, None, None)  # type: ignore[arg-type]
+    assert (seen["path"], seen["lang"]) == (route, lang)

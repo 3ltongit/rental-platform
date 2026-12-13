@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # Klienti (branding)
     company_name: str = "Rent a Car"
     default_language: str = "sq"
+    # Gjuhët e faqes publike; e para pa prefiks (/makinat), të tjerat me (/en/makinat).
+    site_languages: list[str] = Field(default=["sq", "en"], min_length=1)
     # Gjuhët e përmbajtjes (emrat, përshkrimet): paneli shfaq një fushë për secilën.
     # Në .env: RENTAL_CONTENT_LANGUAGES='["sq", "en", "it"]'
     content_languages: list[str] = Field(default=["sq", "en"], min_length=1)

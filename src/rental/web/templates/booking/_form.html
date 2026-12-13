@@ -1,29 +1,29 @@
 {#- Formulari i rezervimit. Kthehet i plotë me gabimet kur dërgimi dështon. -#}
 {% set v = state.values %}
-{% macro field_error(name) %}{% if state.errors.get(name) %}<span class="field-error" id="err-{{ name }}">{{ state.errors[name] }}</span>{% endif %}{% endmacro %}
+{% macro field_error(name) %}{% if state.errors.get(name) %}<span class="field-error" id="err-{{ name }}">{{ _(state.errors[name]) }}</span>{% endif %}{% endmacro %}
 {% macro aria(name) %}{% if state.errors.get(name) %}aria-invalid="true" aria-describedby="err-{{ name }}"{% endif %}{% endmacro %}
 
-<form id="booking-form" class="booking-form card" hx-post="/rezervo/{{ car.id }}" hx-target="this" hx-swap="outerHTML"
+<form id="booking-form" class="booking-form card" hx-post="{{ url('/rezervo/' ~ car.id) }}" hx-target="this" hx-swap="outerHTML"
       hx-disabled-elt="find button[type=submit]">
   {% if state.message or state.errors.get("form") %}
-  <div class="alert alert-error" role="alert">{{ state.message or state.errors["form"] }}</div>
+  <div class="alert alert-error" role="alert">{{ _(state.message or state.errors["form"]) }}</div>
   {% endif %}
 
   <fieldset>
-    <legend>Datat dhe pikat</legend>
-    <label>Marrja
+    <legend>{{ _("Datat dhe pikat") }}</legend>
+    <label>{{ _("Marrja") }}
       <input type="datetime-local" name="nga" value="{{ v.get('nga', '') }}" step="1800" required {{ aria("nga") }}>
       {{ field_error("nga") }}
     </label>
-    <label>Kthimi
+    <label>{{ _("Kthimi") }}
       <input type="datetime-local" name="deri" value="{{ v.get('deri', '') }}" step="1800" required {{ aria("deri") }}>
       {{ field_error("deri") }}
     </label>
     {% if locations %}
-    {% for key, title in [("pickup_location_id", "Pika e marrjes"), ("dropoff_location_id", "Pika e kthimit")] %}
+    {% for key, title in [("pickup_location_id", _("Pika e marrjes")), ("dropoff_location_id", _("Pika e kthimit"))] %}
     <label>{{ title }}
       <select name="{{ key }}">
-        <option value="">Në zyrë / me marrëveshje</option>
+        <option value="">{{ _("Në zyrë / me marrëveshje") }}</option>
         {% for loc in locations %}
         <option value="{{ loc.id }}" {% if v.get(key) == loc.id | string %}selected{% endif %}>
           {{ loc.name | tr }}, {{ loc.city }}{% if loc.fee > 0 %} (+{{ loc.fee }} {{ currency }}){% endif %}
@@ -32,19 +32,19 @@
       </select>
     </label>
     {% endfor %}
-    <label class="wide"><span>Numri i fluturimit <small>(opsional)</small></span>
-      <input name="flight_number" value="{{ v.get('flight_number', '') }}" maxlength="20" placeholder="p.sh. W6 4321">
+    <label class="wide"><span>{{ _("Numri i fluturimit") }} <small>{{ _("(opsional)") }}</small></span>
+      <input name="flight_number" value="{{ v.get('flight_number', '') }}" maxlength="20" placeholder="{{ _('p.sh. W6 4321') }}">
     </label>
     {% endif %}
   </fieldset>
 
   {% if extras %}
   <fieldset>
-    <legend>Shtesat</legend>
+    <legend>{{ _("Shtesat") }}</legend>
     {% for extra in extras %}
     <label class="extra">
       <span>{{ extra.name | tr }}
-        <small>{{ extra.price }} {{ currency }} {{ extra.pricing | label }}{% if extra.max_total %}, maks. {{ extra.max_total }} {{ currency }}{% endif %}</small></span>
+        <small>{{ extra.price }} {{ currency }} {{ extra.pricing | label }}{% if extra.max_total %}, {{ _("maks.") }} {{ extra.max_total }} {{ currency }}{% endif %}</small></span>
       <select name="extra_{{ extra.id }}">
         {% for n in range(0, extra.max_quantity + 1) %}
         <option value="{{ n }}" {% if v.get('extra_' ~ extra.id) == n | string %}selected{% endif %}>{{ n }}</option>
@@ -58,48 +58,48 @@
   {# hx-target/hx-swap eksplicite: përndryshe trashëgohet hx-target="this" i formularit
      dhe çmimi do të zëvendësonte gjithë formularin. #}
   <div id="quote" class="quote" aria-live="polite"
-       hx-post="/rezervo/{{ car.id }}/cmimi" hx-include="#booking-form"
+       hx-post="{{ url('/rezervo/' ~ car.id ~ '/cmimi') }}" hx-include="#booking-form"
        hx-target="this" hx-swap="innerHTML"
        hx-trigger="load, change from:#booking-form" hx-sync="this:replace">
   </div>
 
   <fieldset>
-    <legend>Të dhënat tuaja (shoferi)</legend>
-    <label>Emri dhe mbiemri
+    <legend>{{ _("Të dhënat tuaja (shoferi)") }}</legend>
+    <label>{{ _("Emri dhe mbiemri") }}
       <input name="full_name" value="{{ v.get('full_name', '') }}" required minlength="2" maxlength="120" autocomplete="name" {{ aria("full_name") }}>
       {{ field_error("full_name") }}
     </label>
-    <label>Email
+    <label>{{ _("Email") }}
       <input type="email" name="email" value="{{ v.get('email', '') }}" required autocomplete="email" {{ aria("email") }}>
       {{ field_error("email") }}
     </label>
-    <label>Telefoni
+    <label>{{ _("Telefoni") }}
       <input type="tel" name="phone" value="{{ v.get('phone', '') }}" required minlength="6" maxlength="40" autocomplete="tel" {{ aria("phone") }}>
       {{ field_error("phone") }}
     </label>
-    <label>Datëlindja
+    <label>{{ _("Datëlindja") }}
       <input type="date" name="birth_date" value="{{ v.get('birth_date', '') }}" required autocomplete="bday" {{ aria("birth_date") }}>
       {{ field_error("birth_date") }}
     </label>
-    <label>Numri i patentës
+    <label>{{ _("Numri i patentës") }}
       <input name="license_number" value="{{ v.get('license_number', '') }}" required minlength="3" maxlength="40" {{ aria("license_number") }}>
       {{ field_error("license_number") }}
     </label>
-    <label>Data e lëshimit të patentës
+    <label>{{ _("Data e lëshimit të patentës") }}
       <input type="date" name="license_issued_on" value="{{ v.get('license_issued_on', '') }}" required {{ aria("license_issued_on") }}>
       {{ field_error("license_issued_on") }}
     </label>
-    <label class="wide"><span>Shënime <small>(opsionale)</small></span>
+    <label class="wide"><span>{{ _("Shënime") }} <small>{{ _("(opsionale)") }}</small></span>
       <textarea name="notes" maxlength="2000" rows="3">{{ v.get('notes', '') }}</textarea>
     </label>
     {# Kundër spam-it: njerëzit s'e shohin, botët e plotësojnë. #}
     <div class="hp" aria-hidden="true">
-      <label>Mos e plotësoni <input name="{{ honeypot }}" tabindex="-1" autocomplete="off"></label>
+      <label>{{ _("Mos e plotësoni") }} <input name="{{ honeypot }}" tabindex="-1" autocomplete="off"></label>
     </div>
   </fieldset>
 
   <div class="submit-row">
-    <button type="submit">Rezervo tani</button>
-    <p class="muted">Pagesa bëhet në marrjen e makinës.<br>Rezervimi konfirmohet nga stafi.</p>
+    <button type="submit">{{ _("Rezervo tani") }}</button>
+    <p class="muted">{{ _("Pagesa bëhet në marrjen e makinës.") }}<br>{{ _("Rezervimi konfirmohet nga stafi.") }}</p>
   </div>
 </form>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Rezervo {{ car.brand }} {{ car.model }} – {{ company_name }}{% endblock %}
+{% block title %}{{ _("Rezervo") }} {{ car.brand }} {{ car.model }} – {{ company_name }}{% endblock %}
 {% block content %}
-<a class="back-link" href="/makinat">← Të gjitha makinat</a>
+<a class="back-link" href="{{ url('/makinat') }}">← {{ _("Të gjitha makinat") }}</a>
 <div class="booking-layout">
   <aside class="car-summary card">
     <div class="photo">
@@ -9,25 +9,25 @@
       {% set photo = car.images[0] %}
       <img src="/media/{{ photo.path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
            width="{{ photo.width }}" height="{{ photo.height }}">
-      {% endif %}
+      {% else %}{% include "partials/car_placeholder.html" %}{% endif %}
     </div>
     <div class="body">
       <h1>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h1>
-      <p><a href="/makinat/{{ car.slug }}">Shiko fotot dhe detajet →</a></p>
+      <p><a href="{{ url('/makinat/' ~ car.slug) }}">{{ _("Shiko fotot dhe detajet →") }}</a></p>
       <ul class="chips">
-        <li>{{ car.seats }} vende</li>
-        <li>{{ car.doors }} dyer</li>
-        {% if car.luggage %}<li>{{ car.luggage }} valixhe</li>{% endif %}
+        <li>{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
+        <li>{{ _n("{n} derë", "{n} dyer", car.doors) }}</li>
+        {% if car.luggage %}<li>{{ _n("{n} valixhe", "{n} valixhe", car.luggage) }}</li>{% endif %}
         <li>{{ car.transmission | label }}</li>
         <li>{{ car.fuel | label }}</li>
         {% if car.engine %}<li>{{ car.engine }}</li>{% endif %}
       </ul>
       {% if car.description %}<p>{{ car.description | tr }}</p>{% endif %}
       <ul class="facts">
-        <li><span>Çmimi</span><span>{{ car.daily_price }} {{ currency }} / ditë</span></li>
-        <li><span>Kilometrat</span><span>{% if car.daily_km_limit %}deri {{ car.daily_km_limit }} km/ditë{% else %}pa kufi{% endif %}</span></li>
-        <li><span>Depozita</span><span>{{ car.effective_deposit }} {{ currency }}</span></li>
-        <li><span>Shoferi</span><span>{{ car.effective_min_driver_age }}+ vjeç, patentë {{ car.effective_min_license_years }}+ vjet</span></li>
+        <li><span>{{ _("Çmimi") }}</span><span>{{ car.daily_price }} {{ currency }} {{ _("/ ditë") }}</span></li>
+        <li><span>{{ _("Kilometrat") }}</span><span>{% if car.daily_km_limit %}{{ _("deri {km} km/ditë", km=car.daily_km_limit) }}{% else %}{{ _("pa kufi") }}{% endif %}</span></li>
+        <li><span>{{ _("Depozita") }}</span><span>{{ car.effective_deposit }} {{ currency }}</span></li>
+        <li><span>{{ _("Shoferi") }}</span><span>{{ _("{age}+ vjeç, patentë {years}+ vjet", age=car.effective_min_driver_age, years=car.effective_min_license_years) }}</span></li>
       </ul>
     </div>
   </aside>

@@ -220,7 +220,7 @@ async def test_home_page_shows_categories_cars_and_locations(api: AsyncClient) -
     assert page.status_code == 200
     html = page.text
     assert "Gjeni makinën tuaj" in html and 'action="/makinat"' in html
-    assert "<strong>2</strong> makina" in html and "30.00 EUR" in html  # numri dhe çmimi më i ulët
+    assert "2 makina" in html and "30.00 EUR" in html  # numri dhe çmimi më i ulët
     assert 'href="/makinat?kategoria=suv"' in html
     assert "Marrje në aeroport" in html  # vetëm sepse ka pikë aeroporti
     assert "Aeroporti Rinas" in html
