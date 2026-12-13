@@ -1,30 +1,47 @@
 {% if period.error %}
 <div class="alert alert-error" role="alert">{{ period.error }}</div>
 {% elif period.valid %}
-<p class="muted">Makinat e lira nga {{ period.pickup_at | local }} deri {{ period.return_at | local }}.</p>
+<p class="result-note">Të lira nga <strong>{{ period.pickup_at | local }}</strong> deri <strong>{{ period.return_at | local }}</strong></p>
 {% endif %}
 
+{% if cars %}
 <div class="car-grid">
 {% for car in cars %}
+{% set link = "/rezervo/" ~ car.id ~ "?nga=" ~ (period.nga | urlencode) ~ "&deri=" ~ (period.deri | urlencode) %}
 <article class="car-card">
-  {% if car.images %}
-  {% set photo = car.images[0] %}
-  <img src="/media/{{ photo.thumb_path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
-       width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy">
-  {% endif %}
-  <h2>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h2>
-  <p>{{ car.seats }} vende · {{ car.transmission | label }} · {{ car.fuel | label }}</p>
-  {% if car.id in totals %}
-  <p class="price">{{ totals[car.id] }} {{ currency }} <small>gjithsej</small></p>
-  {% else %}
-  <p class="price">{{ car.daily_price }} {{ currency }} <small>/ ditë</small></p>
-  {% endif %}
-  {% if car.location and car.location.google_maps_url %}
-    <a href="{{ car.location.google_maps_url }}" target="_blank" rel="noopener">📍 {{ car.location.name | tr }}</a>
-  {% endif %}
-  <a class="button" href="/rezervo/{{ car.id }}?nga={{ period.nga | urlencode }}&deri={{ period.deri | urlencode }}">Rezervo</a>
+  <div class="photo">
+    {% if car.images %}
+    {% set photo = car.images[0] %}
+    <img src="/media/{{ photo.thumb_path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
+         width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy">
+    {% endif %}
+  </div>
+  <div class="body">
+    <h2>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h2>
+    <ul class="chips">
+      <li>{{ car.seats }} vende</li>
+      <li>{{ car.transmission | label }}</li>
+      <li>{{ car.fuel | label }}</li>
+    </ul>
+    {% if car.location %}
+      {% if car.location.google_maps_url %}
+      <a class="location" href="{{ car.location.google_maps_url }}" target="_blank" rel="noopener">📍 {{ car.location.name | tr }}</a>
+      {% else %}<span class="location">📍 {{ car.location.name | tr }}</span>{% endif %}
+    {% endif %}
+    <div class="footer">
+      {% if car.id in totals %}
+      <p class="price">{{ totals[car.id] }} {{ currency }} <small>gjithsej</small></p>
+      {% else %}
+      <p class="price">{{ car.daily_price }} {{ currency }} <small>/ ditë</small></p>
+      {% endif %}
+      <a class="button" href="{{ link }}">Rezervo</a>
+    </div>
+  </div>
 </article>
-{% else %}
-<p>{% if period.valid %}Asnjë makinë e lirë në këto data. Provoni data të tjera.{% else %}Nuk ka makina të disponueshme.{% endif %}</p>
 {% endfor %}
 </div>
+{% else %}
+<div class="empty card">
+  {% if period.valid %}Asnjë makinë e lirë në këto data. Provoni data të tjera.{% else %}Nuk ka makina të disponueshme.{% endif %}
+</div>
+{% endif %}

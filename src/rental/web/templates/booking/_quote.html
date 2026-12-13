@@ -9,6 +9,6 @@
   {% if p.location_fees > 0 %}<tr><td>Tarifa e pikës</td><td>{{ p.location_fees }} {{ currency }}</td></tr>{% endif %}
   {% for e in quote.extras %}<tr><td>Shtesë ({{ e.quantity }}×)</td><td>{{ e.total }} {{ currency }}</td></tr>{% endfor %}
   <tr class="total"><th>Gjithsej</th><th>{{ p.total }} {{ currency }}</th></tr>
-  <tr><td>Depozitë (kthehet)</td><td>{{ quote.deposit }} {{ currency }}</td></tr>
+  <tr class="deposit"><td>Depozitë, kthehet në dorëzim</td><td>{{ quote.deposit }} {{ currency }}</td></tr>
 </table>
 {% endif %}

@@ -1,24 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Rezervo {{ car.brand }} {{ car.model }} – {{ company_name }}{% endblock %}
 {% block content %}
-<p><a href="/makinat">← Të gjitha makinat</a></p>
+<a class="back-link" href="/makinat">← Të gjitha makinat</a>
 <div class="booking-layout">
-  <section class="car-summary">
-    {% if car.images %}
-    {% set photo = car.images[0] %}
-    <img src="/media/{{ photo.path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
-         width="{{ photo.width }}" height="{{ photo.height }}">
-    {% endif %}
-    <h1>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h1>
-    <ul class="specs">
-      <li>{{ car.seats }} vende · {{ car.doors }} dyer{% if car.luggage %} · {{ car.luggage }} valixhe{% endif %}</li>
-      <li>{{ car.transmission | label }} · {{ car.fuel | label }}{% if car.engine %} · {{ car.engine }}{% endif %}</li>
-      <li>{{ car.daily_price }} {{ currency }} / ditë{% if car.daily_km_limit %} · deri {{ car.daily_km_limit }} km/ditë{% else %} · km pa kufi{% endif %}</li>
-      <li>Depozita: {{ car.effective_deposit }} {{ currency }}</li>
-      <li>Shoferi: të paktën {{ car.effective_min_driver_age }} vjeç, patentë {{ car.effective_min_license_years }}+ vjet</li>
-    </ul>
-    {% if car.description %}<p>{{ car.description | tr }}</p>{% endif %}
-  </section>
+  <aside class="car-summary card">
+    <div class="photo">
+      {% if car.images %}
+      {% set photo = car.images[0] %}
+      <img src="/media/{{ photo.path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
+           width="{{ photo.width }}" height="{{ photo.height }}">
+      {% endif %}
+    </div>
+    <div class="body">
+      <h1>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h1>
+      <ul class="chips">
+        <li>{{ car.seats }} vende</li>
+        <li>{{ car.doors }} dyer</li>
+        {% if car.luggage %}<li>{{ car.luggage }} valixhe</li>{% endif %}
+        <li>{{ car.transmission | label }}</li>
+        <li>{{ car.fuel | label }}</li>
+        {% if car.engine %}<li>{{ car.engine }}</li>{% endif %}
+      </ul>
+      {% if car.description %}<p>{{ car.description | tr }}</p>{% endif %}
+      <ul class="facts">
+        <li><span>Çmimi</span><span>{{ car.daily_price }} {{ currency }} / ditë</span></li>
+        <li><span>Kilometrat</span><span>{% if car.daily_km_limit %}deri {{ car.daily_km_limit }} km/ditë{% else %}pa kufi{% endif %}</span></li>
+        <li><span>Depozita</span><span>{{ car.effective_deposit }} {{ currency }}</span></li>
+        <li><span>Shoferi</span><span>{{ car.effective_min_driver_age }}+ vjeç, patentë {{ car.effective_min_license_years }}+ vjet</span></li>
+      </ul>
+    </div>
+  </aside>
 
   <section>
     {% include "booking/_form.html" %}

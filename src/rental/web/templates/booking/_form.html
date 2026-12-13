@@ -3,7 +3,7 @@
 {% macro field_error(name) %}{% if state.errors.get(name) %}<span class="field-error" id="err-{{ name }}">{{ state.errors[name] }}</span>{% endif %}{% endmacro %}
 {% macro aria(name) %}{% if state.errors.get(name) %}aria-invalid="true" aria-describedby="err-{{ name }}"{% endif %}{% endmacro %}
 
-<form id="booking-form" class="booking-form" hx-post="/rezervo/{{ car.id }}" hx-target="this" hx-swap="outerHTML"
+<form id="booking-form" class="booking-form card" hx-post="/rezervo/{{ car.id }}" hx-target="this" hx-swap="outerHTML"
       hx-disabled-elt="find button[type=submit]">
   {% if state.message or state.errors.get("form") %}
   <div class="alert alert-error" role="alert">{{ state.message or state.errors["form"] }}</div>
@@ -32,7 +32,7 @@
       </select>
     </label>
     {% endfor %}
-    <label>Numri i fluturimit <small>(opsional)</small>
+    <label class="wide"><span>Numri i fluturimit <small>(opsional)</small></span>
       <input name="flight_number" value="{{ v.get('flight_number', '') }}" maxlength="20" placeholder="p.sh. W6 4321">
     </label>
     {% endif %}
@@ -43,7 +43,8 @@
     <legend>Shtesat</legend>
     {% for extra in extras %}
     <label class="extra">
-      <span>{{ extra.name | tr }} — {{ extra.price }} {{ currency }} {{ extra.pricing | label }}{% if extra.max_total %} (maks. {{ extra.max_total }} {{ currency }}){% endif %}</span>
+      <span>{{ extra.name | tr }}
+        <small>{{ extra.price }} {{ currency }} {{ extra.pricing | label }}{% if extra.max_total %}, maks. {{ extra.max_total }} {{ currency }}{% endif %}</small></span>
       <select name="extra_{{ extra.id }}">
         {% for n in range(0, extra.max_quantity + 1) %}
         <option value="{{ n }}" {% if v.get('extra_' ~ extra.id) == n | string %}selected{% endif %}>{{ n }}</option>
@@ -54,8 +55,11 @@
   </fieldset>
   {% endif %}
 
+  {# hx-target/hx-swap eksplicite: përndryshe trashëgohet hx-target="this" i formularit
+     dhe çmimi do të zëvendësonte gjithë formularin. #}
   <div id="quote" class="quote" aria-live="polite"
        hx-post="/rezervo/{{ car.id }}/cmimi" hx-include="#booking-form"
+       hx-target="this" hx-swap="innerHTML"
        hx-trigger="load, change from:#booking-form" hx-sync="this:replace">
   </div>
 
@@ -85,7 +89,7 @@
       <input type="date" name="license_issued_on" value="{{ v.get('license_issued_on', '') }}" required {{ aria("license_issued_on") }}>
       {{ field_error("license_issued_on") }}
     </label>
-    <label>Shënime <small>(opsionale)</small>
+    <label class="wide"><span>Shënime <small>(opsionale)</small></span>
       <textarea name="notes" maxlength="2000" rows="3">{{ v.get('notes', '') }}</textarea>
     </label>
     {# Kundër spam-it: njerëzit s'e shohin, botët e plotësojnë. #}
@@ -94,6 +98,8 @@
     </div>
   </fieldset>
 
-  <button type="submit">Rezervo</button>
-  <p class="muted">Pagesa bëhet në marrjen e makinës. Rezervimi konfirmohet nga stafi.</p>
+  <div class="submit-row">
+    <button type="submit">Rezervo tani</button>
+    <p class="muted">Pagesa bëhet në marrjen e makinës.<br>Rezervimi konfirmohet nga stafi.</p>
+  </div>
 </form>

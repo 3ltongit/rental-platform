@@ -47,7 +47,8 @@ async def test_periodic_job_survives_errors_and_stops_on_cancel() -> None:
             raise RuntimeError("databaza s'përgjigjet")
 
     task = asyncio.create_task(run_periodically(flaky_job, timedelta(milliseconds=1)))
-    await asyncio.wait_for(third_run.wait(), timeout=2)
+    # Bujar: në një kompjuter të ngarkuar (CI) cikli mund të vonohet.
+    await asyncio.wait_for(third_run.wait(), timeout=10)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
