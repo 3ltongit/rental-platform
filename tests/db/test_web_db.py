@@ -149,3 +149,57 @@ async def test_user_input_is_escaped(api: AsyncClient) -> None:
     response = await api.post(f"/rezervo/{car_id}", data=form, headers=HTMX)
     assert "<script>alert(1)</script>" not in response.text
     assert "&lt;script&gt;" in response.text
+
+
+# ---------------------------------------------------------------- Faqja e makinës
+
+
+async def test_car_page_shows_details_gallery_and_similar(api: AsyncClient) -> None:
+    category = await make_category(api, deposit="300")
+    yaris = await make_car(
+        api,
+        category,
+        "AA123BB",
+        brand="Toyota",
+        model="Yaris",
+        features=["ac", "laser"],
+        description={"sq": "Ideale për qytet"},
+        daily_km_limit=200,
+        extra_km_price="0.20",
+    )
+    await make_car(api, category, "BB456CC", brand="VW", model="Golf")
+    other_category = await make_category(api, slug="suv")
+    await make_car(api, other_category, "CC789DD", brand="Hyundai", model="Tucson")
+
+    page = await api.get(f"/makinat/{yaris}-toyota-yaris")
+    assert page.status_code == 200
+    html = page.text
+    assert "Ideale për qytet" in html
+    assert "Kondicioner" in html and "laser" in html  # etiketë shqip; kodi i panjohur si është
+    assert "300.00 EUR" in html  # depozita nga kategoria
+    assert "200 km/ditë" in html
+    assert f'action="/rezervo/{yaris}"' in html
+    assert '<link rel="canonical" href="http://test/makinat/' in html
+    assert "Golf" in html and "Tucson" not in html  # vetëm e njëjta kategori
+
+
+async def test_car_page_redirects_to_canonical_url_keeping_dates(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB", brand="Škoda", model="Fabia")
+    response = await api.get(f"/makinat/{car_id}", params={"nga": "2027-06-01T10:00"})
+    assert response.status_code == 301
+    assert response.headers["location"] == (f"/makinat/{car_id}-skoda-fabia?nga=2027-06-01T10%3A00")
+
+
+async def test_missing_or_inactive_car_page_is_a_full_404(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB")
+    ok(await api.patch(f"/api/v1/cars/{car_id}", json={"is_active": False}))
+    for path in (f"/makinat/{car_id}-toyota-yaris", "/makinat/999", "/makinat/abc"):
+        response = await api.get(path)
+        assert response.status_code == 404
+        assert "<html" in response.text and "Faqja nuk u gjet" in response.text
+
+
+async def test_list_links_to_car_page(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB", brand="Toyota", model="Yaris")
+    page = await api.get("/makinat")
+    assert f'href="/makinat/{car_id}-toyota-yaris"' in page.text

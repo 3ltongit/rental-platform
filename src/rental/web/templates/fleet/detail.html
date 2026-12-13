@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% set name = car.brand ~ " " ~ car.model %}
+{% set summary = car.description | tr if car.description else (name ~ " " ~ car.year ~ ", " ~ (car.transmission | label) ~ ", " ~ (car.fuel | label) ~ ". Nga " ~ car.daily_price ~ " " ~ currency ~ " në ditë.") %}
+{% block title %}{{ name }} {{ car.year }} me qera – {{ company_name }}{% endblock %}
+{% block head %}
+  <meta name="description" content="{{ summary | truncate(155) }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="{{ name }} {{ car.year }} – {{ company_name }}">
+  <meta property="og:description" content="{{ summary | truncate(200) }}">
+  <meta property="og:url" content="{{ canonical }}">
+  {% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
+  <script src="/static/js/gallery.js" defer></script>
+{% endblock %}
+{% block content %}
+<a class="back-link" href="/makinat">← Të gjitha makinat</a>
+
+<div class="car-page">
+  <div class="car-page-main">
+    {# ---------------------------------------------------------------- Galeria #}
+    <section class="gallery card" data-gallery aria-label="Fotot e makinës">
+      {% if car.images %}
+      {% set first = car.images[0] %}
+      <a class="gallery-main" href="/media/{{ first.path }}" data-main>
+        <img src="/media/{{ first.path }}" alt="{{ first.alt | tr or name }}" width="{{ first.width }}" height="{{ first.height }}">
+        {% if car.images | length > 1 %}<span class="gallery-hint">{{ car.images | length }} foto · kliko për t'i parë të mëdha</span>{% endif %}
+      </a>
+      {% if car.images | length > 1 %}
+      <ul class="gallery-thumbs">
+        {% for img in car.images %}
+        <li><a href="/media/{{ img.path }}" data-full="/media/{{ img.path }}" data-alt="{{ img.alt | tr or name }}"
+               aria-current="{{ 'true' if loop.first else 'false' }}" aria-label="Foto {{ loop.index }}">
+          <img src="/media/{{ img.thumb_path }}" alt="" loading="lazy" width="{{ img.width }}" height="{{ img.height }}"></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {# Një foto: lidhja e vetme për dialogun #}
+      <span hidden data-full="/media/{{ first.path }}" data-alt="{{ first.alt | tr or name }}"></span>
+      {% endif %}
+      <dialog class="lightbox" aria-label="Fotot e {{ name }}">
+        <img src="" alt="">
+        {% if car.images | length > 1 %}
+        <button type="button" class="lb-btn lb-prev" data-prev aria-label="Foto e mëparshme">‹</button>
+        <button type="button" class="lb-btn lb-next" data-next aria-label="Foto tjetër">›</button>
+        {% endif %}
+        <button type="button" class="lb-btn lb-close" data-close aria-label="Mbyll">×</button>
+        <span class="lb-counter" data-counter></span>
+      </dialog>
+      {% else %}
+      <div class="gallery-empty">Fotot do të shtohen së shpejti.</div>
+      {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------------- Përshkrimi #}
+    <section class="car-intro">
+      <p class="eyebrow">{{ car.category.name | tr }}</p>
+      <h1>{{ name }} <small>{{ car.year }}</small></h1>
+      {% if car.description %}<p class="lead">{{ car.description | tr }}</p>{% endif %}
+    </section>
+
+    <section class="card panel-soft">
+      <h2>Specifikimet</h2>
+      <dl class="spec-grid">
+        <div><dt>Vende</dt><dd>{{ car.seats }}</dd></div>
+        <div><dt>Dyer</dt><dd>{{ car.doors }}</dd></div>
+        {% if car.luggage %}<div><dt>Valixhe</dt><dd>{{ car.luggage }}</dd></div>{% endif %}
+        <div><dt>Transmisioni</dt><dd>{{ car.transmission | label }}</dd></div>
+        <div><dt>Karburanti</dt><dd>{{ car.fuel | label }}</dd></div>
+        {% if car.engine %}<div><dt>Motori</dt><dd>{{ car.engine }}</dd></div>{% endif %}
+        {% if car.color %}<div><dt>Ngjyra</dt><dd>{{ car.color }}</dd></div>{% endif %}
+        <div><dt>Viti</dt><dd>{{ car.year }}</dd></div>
+      </dl>
+    </section>
+
+    {% if car.features %}
+    <section class="card panel-soft">
+      <h2>Pajisjet</h2>
+      <ul class="feature-list">{% for f in car.features %}<li>{{ f | label }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+
+    <section class="card panel-soft">
+      <h2>Kushtet e qerasë</h2>
+      <ul class="facts">
+        <li><span>Depozita</span><span>{{ car.effective_deposit }} {{ currency }}, kthehet në dorëzim</span></li>
+        <li><span>Shoferi</span><span>të paktën {{ car.effective_min_driver_age }} vjeç, patentë {{ car.effective_min_license_years }}+ vjet</span></li>
+        <li><span>Kilometrat</span><span>{% if car.daily_km_limit %}{{ car.daily_km_limit }} km/ditë, pastaj {{ car.extra_km_price }} {{ currency }}/km{% else %}pa kufi{% endif %}</span></li>
+        <li><span>Karburanti</span><span>{% if car.full_tank_price %}kthehet me të njëjtin nivel; mungesa faturohet (rimbushja e plotë {{ car.full_tank_price }} {{ currency }}){% else %}kthehet me të njëjtin nivel{% endif %}</span></li>
+        <li><span>Zbritje</span><span>10% për 7 ditë e lart</span></li>
+      </ul>
+    </section>
+
+    {% if car.location %}
+    {% set loc = car.location %}
+    <section class="card panel-soft">
+      <h2>Ku ndodhet</h2>
+      <p><strong>{{ loc.name | tr }}</strong>, {{ loc.city }}{% if loc.address %} · {{ loc.address }}{% endif %}</p>
+      {% if loc.instructions %}<p class="muted">{{ loc.instructions | tr }}</p>{% endif %}
+      {% if loc.google_maps_url %}<a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener">📍 Hape në Google Maps</a>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  {# ---------------------------------------------------------------- Kutia e rezervimit #}
+  <aside class="booking-box card" id="rezervo">
+    <p class="price">{{ car.daily_price }} {{ currency }} <small>në ditë</small></p>
+    <form action="/rezervo/{{ car.id }}" method="get">
+      <label>Marrja <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
+      <label>Kthimi <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
+      <button type="submit">Rezervo këtë makinë</button>
+    </form>
+    <p class="muted small">Çmimi total, disponueshmëria dhe shtesat në hapin tjetër. Pagesa në marrje.</p>
+  </aside>
+</div>
+
+{# Celular: kutia e rezervimit është në fund; ky shirit e ka gjithmonë afër. #}
+<div class="mobile-cta">
+  <p class="price">{{ car.daily_price }} {{ currency }} <small>në ditë</small></p>
+  <a class="button" href="#rezervo">Rezervo</a>
+</div>
+
+{% if similar %}
+<section class="similar">
+  <h2>Makina të tjera {{ car.category.name | tr | lower }}</h2>
+  <div class="car-grid">
+    {% for car in similar %}{% include "partials/car_card.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

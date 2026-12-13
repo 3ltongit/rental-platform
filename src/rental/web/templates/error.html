@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ "Nuk u gjet" if code == 404 else "Gabim" }} – {{ company_name }}{% endblock %}
+{% block content %}
+<div class="card error-page">
+  <p class="error-code">{{ code }}</p>
+  <h1>{{ "Faqja nuk u gjet" if code == 404 else "Diçka nuk shkoi" }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="button" href="/makinat">Shiko makinat</a>
+</div>
+{% endblock %}

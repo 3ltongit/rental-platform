@@ -8,6 +8,7 @@ Rrjedha:
                                 referenca s'duhet të mjaftojë për të parë të dhënat)
 """
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
@@ -15,12 +16,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import FormData
 
-from rental.core.exceptions import DomainError
+from rental.core.exceptions import DomainError, NotFoundError
 from rental.core.templates import is_htmx
 from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
 from rental.modules.bookings.models import Extra
@@ -136,6 +137,47 @@ async def cars_page(
     # Kërkesë HTMX -> vetëm lista; kërkesë normale -> faqja e plotë.
     name = "partials/car_list.html" if is_htmx(request) else "fleet/list.html"
     return _templates(request).TemplateResponse(request, name, context)
+
+
+# ---------------------------------------------------------------- Faqja e makinës
+
+SIMILAR_CARS = 3
+
+
+@router.get("/makinat/{ref}", response_class=HTMLResponse)
+async def car_page(
+    request: Request, ref: str, service: BookingServiceDep, nga: str = "", deri: str = ""
+) -> Response:
+    """Faqja prezantuese: /makinat/3-toyota-yaris (mjafton edhe /makinat/3)."""
+    match = re.match(r"\d+", ref)
+    if match is None:
+        raise NotFoundError("Makina nuk u gjet.")
+    car = await service.fleet.get_car(int(match.group()))  # 404 edhe për të çaktivizuarat
+    if ref != car.slug:
+        # Një adresë e vetme për çdo makinë (SEO); datat e zgjedhura ruhen.
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(
+            f"/makinat/{car.slug}{query}", status_code=status.HTTP_301_MOVED_PERMANENTLY
+        )
+
+    if not nga or not deri:
+        nga, deri = _default_period(_tz(request), datetime.now(UTC))
+    similar = [
+        other
+        for other in await service.fleet.list_cars()
+        if other.category_id == car.category_id and other.id != car.id
+    ][:SIMILAR_CARS]
+    cover = car.images[0] if car.images else None
+    context = {
+        "car": car,
+        "similar": similar,
+        "period": Period(nga=nga, deri=deri),
+        "totals": {},
+        # Për ndarjen në rrjete sociale duhet adresë e plotë.
+        "og_image": f"{str(request.base_url).rstrip('/')}/media/{cover.path}" if cover else None,
+        "canonical": f"{str(request.base_url).rstrip('/')}/makinat/{car.slug}",
+    }
+    return _templates(request).TemplateResponse(request, "fleet/detail.html", context)
 
 
 # ---------------------------------------------------------------- Formulari i rezervimit

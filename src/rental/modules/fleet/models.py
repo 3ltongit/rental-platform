@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -6,6 +8,12 @@ from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from rental.core.database import Base, TimestampMixin, Translated, str_enum
+
+
+def slugify(text: str) -> str:
+    """ "VW Golf 1.6 TDI" -> "vw-golf-1-6-tdi"; "Škoda" -> "skoda" (pa shenja diakritike)."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-") or "makine"
 
 
 class Transmission(StrEnum):
@@ -163,6 +171,11 @@ class Car(Base, TimestampMixin):
         cascade="all, delete-orphan",
         back_populates="car",
     )
+
+    @property
+    def slug(self) -> str:
+        """Për URL-në e faqes: "3-toyota-yaris". ID-ja në fillim e bën unike."""
+        return f"{self.id}-{slugify(f'{self.brand} {self.model}')}"
 
     @property
     def effective_deposit(self) -> Decimal:

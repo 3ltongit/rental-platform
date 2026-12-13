@@ -32,6 +32,15 @@ async def _domain_error_handler(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, DomainError)  # regjistrohet vetëm për DomainError  # noqa: S101
     if request.url.path.startswith("/api"):
         return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
+    # Faqe e plotë (p.sh. makinë që s'ekziston): shablloni "error.html" i faqes.
+    if request.method == "GET" and request.headers.get("HX-Request") != "true":
+        templates = request.app.state.templates
+        return templates.TemplateResponse(  # type: ignore[no-any-return]
+            request,
+            "error.html",
+            {"message": exc.message, "code": exc.status_code},
+            status_code=exc.status_code,
+        )
     # Për HTMX kthejmë një copë HTML. Mesazhi mund të përmbajë input të përdoruesit
     # (p.sh. targa), prandaj escape() - përndryshe XSS.
     return HTMLResponse(

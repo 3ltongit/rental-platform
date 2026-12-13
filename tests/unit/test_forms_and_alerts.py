@@ -99,3 +99,19 @@ def test_service_alert_by_km() -> None:
 
 def test_no_dates_no_alerts() -> None:
     assert car_alerts(Car(), TODAY) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "slug"),
+    [
+        ("VW Golf 1.6 TDI", "vw-golf-1-6-tdi"),
+        ("Škoda Fabia", "skoda-fabia"),
+        ("Citroën C3", "citroen-c3"),
+        ("Përzgjedhje Çelik", "perzgjedhje-celik"),
+        ("  !!  ", "makine"),
+    ],
+)
+def test_slugify(text: str, slug: str) -> None:
+    from rental.modules.fleet.models import slugify
+
+    assert slugify(text) == slug
