@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from importlib.metadata import version
 
 from fastapi import APIRouter, FastAPI
@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from rental.core.config import Settings, get_settings
 from rental.core.database import create_engine, create_sessionmaker
+from rental.core.email import create_sender
 from rental.core.exceptions import register_exception_handlers
 from rental.core.i18n import LanguageMiddleware, build_translators
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
@@ -19,6 +20,7 @@ from rental.modules.bookings import admin_web as bookings_admin_web
 from rental.modules.bookings import api as bookings_api
 from rental.modules.bookings import jobs as bookings_jobs
 from rental.modules.bookings import web as bookings_web
+from rental.modules.bookings.emails import EmailRenderer, send_due_emails
 from rental.modules.fleet import admin_web as fleet_admin_web
 from rental.modules.fleet import api as fleet_api
 from rental.modules.staff import web as staff_web
@@ -43,6 +45,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                 )
             )
+        # Kutia dalëse e emaileve (shih modules/bookings/emails.py).
+        if settings.email_send_interval_seconds:
+            renderer = EmailRenderer(app.state.templates, settings)
+            tasks.append(
+                asyncio.create_task(
+                    bookings_jobs.run_periodically(
+                        lambda: send_due_emails(
+                            sessionmaker, app.state.email_sender, renderer, now=datetime.now(UTC)
+                        ),
+                        timedelta(seconds=settings.email_send_interval_seconds),
+                    )
+                )
+            )
         yield
         for task in tasks:
             task.cancel()
@@ -60,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker
+    app.state.email_sender = create_sender(settings)  # testet e zëvendësojnë
     app.state.translators = build_translators(
         settings.site_languages, settings.default_language, settings.branding_dir
     )

@@ -29,6 +29,16 @@ Faqja publike është shqip (`/makinat`) dhe anglisht (`/en/makinat`); paneli mb
 - Gjuhë e tretë (p.sh. italisht): `RENTAL_SITE_LANGUAGES='["sq","en","it"]'`, `RENTAL_CONTENT_LANGUAGES`
   njësoj, dhe `locales/it.json`.
 
+## Emailet
+
+- Klientit, në gjuhën e tij: rezervimi u regjistrua, u konfirmua, u anulua (edhe me skadim).
+- Stafit (`RENTAL_STAFF_NOTIFY_EMAILS`): rezervim i ri, me lidhje te paneli.
+- Emaili ruhet në kutinë dalëse (`outbound_emails`) në të njëjtin transaksion me rezervimin dhe
+  dërgohet në sfond çdo 15 s; kur serveri SMTP s'përgjigjet provohet sërish (1 min ... 6 orë),
+  pastaj shënohet "Dështoi". Paneli tregon statusin te çdo rezervim.
+- Zhvillim: `RENTAL_EMAIL_BACKEND=console` (default) i shkruan emailet në log pa i dërguar.
+- Shabllonet: `web/templates/emails/` (përkthehen si faqja), `admin/emails/` (stafi, shqip).
+
 ## Paneli i adminit
 
 `/admin`, me llogari për çdo punonjës. Dy role:

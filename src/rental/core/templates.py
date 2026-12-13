@@ -84,6 +84,7 @@ def create_templates(
     env.globals["currency"] = settings.currency
     env.globals["default_language"] = settings.default_language
     env.globals["tagline"] = settings.tagline
+    env.globals["brand_color"] = settings.brand_color
     # Kopertina e faqes kryesore: foto e klientit nëse e ka (branding/static/cover.*),
     # përndryshe ilustrimi i vizatuar me ngjyrat e tij.
     env.globals["cover_url"] = next(

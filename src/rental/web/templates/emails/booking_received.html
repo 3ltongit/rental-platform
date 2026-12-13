@@ -1,0 +1,8 @@
+{% extends "emails/_layout.html" %}
+{% set subject = _("Rezervimi {ref} u regjistrua", ref=booking.reference) ~ " – " ~ company_name %}
+{% block body %}
+<h1 style="margin:0 0 12px;font-size:22px;">{{ _("Faleminderit, {name}!", name=booking.customer.full_name) }}</h1>
+<p style="margin:0 0 8px;">{{ _("Rezervimi juaj u regjistrua dhe pret konfirmimin nga stafi. Do t'ju shkruajmë sapo të konfirmohet.") }}</p>
+{% include "emails/_details.html" %}
+<p style="margin:0 0 8px;">{{ _("Pagesa bëhet në marrjen e makinës. Ruajeni referencën: ju duhet për çdo pyetje.") }}</p>
+{% endblock %}

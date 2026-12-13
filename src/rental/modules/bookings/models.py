@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
+    Index,
     Numeric,
     String,
     Text,
@@ -20,7 +21,7 @@ from rental.core.database import Base, TimestampMixin, Translated, str_enum
 
 if TYPE_CHECKING:
     from rental.modules.customers.models import Customer
-    from rental.modules.fleet.models import Car
+    from rental.modules.fleet.models import Car, Location
     from rental.modules.staff.models import Staff
 
 
@@ -166,6 +167,12 @@ class Booking(Base, TimestampMixin):
 
     car: Mapped["Car"] = relationship(lazy="selectin")
     assigned_staff: Mapped["Staff | None"] = relationship(lazy="selectin")
+    pickup_location: Mapped["Location | None"] = relationship(
+        lazy="selectin", foreign_keys=[pickup_location_id]
+    )
+    dropoff_location: Mapped["Location | None"] = relationship(
+        lazy="selectin", foreign_keys=[dropoff_location_id]
+    )
     customer: Mapped["Customer"] = relationship(lazy="selectin")
     extras: Mapped[list["BookingExtra"]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", back_populates="booking"
@@ -174,6 +181,12 @@ class Booking(Base, TimestampMixin):
         lazy="selectin",
         cascade="all, delete-orphan",
         order_by="BookingEvent.id",
+        back_populates="booking",
+    )
+    emails: Mapped[list["OutboundEmail"]] = relationship(
+        lazy="selectin",
+        cascade="all, delete-orphan",
+        order_by="OutboundEmail.id",
         back_populates="booking",
     )
     swaps: Mapped[list["BookingCarSwap"]] = relationship(
@@ -269,3 +282,42 @@ class BookingEvent(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     booking: Mapped[Booking] = relationship(back_populates="events")
+
+
+class EmailKind(StrEnum):
+    BOOKING_RECEIVED = "booking_received"  # klientit: rezervimi u regjistrua
+    BOOKING_CONFIRMED = "booking_confirmed"  # klientit: stafi e konfirmoi
+    BOOKING_CANCELLED = "booking_cancelled"  # klientit: u anulua / skadoi
+    STAFF_NEW_BOOKING = "staff_new_booking"  # stafit: rezervim i ri
+
+
+class EmailStatus(StrEnum):
+    PENDING = "pending"
+    SENT = "sent"
+    FAILED = "failed"  # u dha pas shumë provash
+
+
+class OutboundEmail(Base):
+    """Kutia dalëse: emaili ruhet në të njëjtin transaksion me ndryshimin që e shkakton,
+    dhe dërgohet nga detyra në sfond (me riprovim). Përmbajtja krijohet në dërgim."""
+
+    __tablename__ = "outbound_emails"
+    __table_args__ = (Index("ix_outbound_emails_due", "status", "next_attempt_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    booking_id: Mapped[int] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[EmailKind] = mapped_column(str_enum(EmailKind))
+    recipient: Mapped[str] = mapped_column(String(255))
+    language: Mapped[str] = mapped_column(String(5))
+    status: Mapped[EmailStatus] = mapped_column(
+        str_enum(EmailStatus), server_default=EmailStatus.PENDING
+    )
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    next_attempt_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_error: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    booking: Mapped[Booking] = relationship(back_populates="emails", lazy="selectin")

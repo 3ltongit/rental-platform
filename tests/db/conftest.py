@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from rental.core.config import Settings
 from rental.core.database import Base
+from rental.core.email import MemorySender
 from rental.main import create_app
 from rental.modules.staff.repository import StaffRepository
 from rental.modules.staff.service import StaffService
@@ -69,9 +70,16 @@ async def engine(migrated: None) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 async def app(engine: AsyncEngine, settings: Settings) -> AsyncIterator[FastAPI]:
     db_settings = settings.model_copy(
-        update={"database_url": DB_URL, "pending_expiry_hours": 0}  # detyrën e thërrasim vetë
+        # Detyrat në sfond s'nisen: testet i thërrasin vetë, që rezultati të jetë i sigurt.
+        update={
+            "database_url": DB_URL,
+            "pending_expiry_hours": 0,
+            "email_send_interval_seconds": 0,
+            "staff_notify_emails": ["stafi@kompania.al"],
+        }
     )
     app = create_app(db_settings)
+    app.state.email_sender = MemorySender()
     async with app.router.lifespan_context(app):
         yield app
 

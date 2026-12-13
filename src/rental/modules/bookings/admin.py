@@ -23,7 +23,14 @@ from typing import Protocol
 from sqlalchemy.dialects.postgresql import Range
 
 from rental.core.exceptions import ConflictError, DomainError, ForbiddenError, NotFoundError
-from rental.modules.bookings.models import Booking, BookingCarSwap, BookingEvent, BookingStatus
+from rental.modules.bookings.emails import queue_email
+from rental.modules.bookings.models import (
+    Booking,
+    BookingCarSwap,
+    BookingEvent,
+    BookingStatus,
+    EmailKind,
+)
 from rental.modules.bookings.pricing import (
     calculate_price,
     extra_km_charge,
@@ -166,6 +173,7 @@ class BookingAdminService:
         booking = await self._get_for("confirm", booking_id)
         booking.status = S.CONFIRMED
         self._record(booking, "confirmed")
+        self._notify_customer(booking, EmailKind.BOOKING_CONFIRMED)
         return await self.repo.save(booking)
 
     async def cancel(self, booking_id: int, reason: str, *, now: datetime) -> Booking:
@@ -174,6 +182,7 @@ class BookingAdminService:
         booking.cancelled_at = now
         booking.cancellation_reason = reason
         self._record(booking, "cancelled", reason)
+        self._notify_customer(booking, EmailKind.BOOKING_CANCELLED)
         return await self.repo.save(booking)
 
     async def pick_up(self, booking_id: int, data: HandoverIn, *, now: datetime) -> Booking:
@@ -377,6 +386,12 @@ class BookingAdminService:
             f"Totali: {old_total} -> {booking.total_price} {booking.currency}.",
         )
         return await self.repo.save(booking)
+
+    @staticmethod
+    def _notify_customer(booking: Booking, kind: EmailKind) -> None:
+        customer = booking.customer
+        if customer is not None:  # në teste pa databazë mund të mungojë
+            queue_email(booking, kind, customer.email, customer.language)
 
     def _record(self, booking: Booking, action: str, details: str | None = None) -> None:
         """Shton një rresht në historinë e rezervimit (kush, çfarë, kur)."""

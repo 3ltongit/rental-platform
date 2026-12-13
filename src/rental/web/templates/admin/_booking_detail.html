@@ -87,6 +87,26 @@
         </table>
       </section>
 
+      {% if b.emails %}
+      <section class="card panel">
+        <h2>Emailet</h2>
+        <table class="table">
+          {% set kinds = {"booking_received": "Rezervimi u regjistrua", "booking_confirmed": "Konfirmimi",
+                          "booking_cancelled": "Anulimi", "staff_new_booking": "Njoftim për stafin"} %}
+          {% for e in b.emails %}
+          <tr>
+            <td>{{ kinds.get(e.kind.value, e.kind.value) }} <small class="muted">({{ e.language | upper }})</small><br><small>{{ e.recipient }}</small></td>
+            <td>
+              {% if e.status.value == "sent" %}<span class="badge badge-active">U dërgua</span> <small class="muted">{{ e.sent_at | local }}</small>
+              {% elif e.status.value == "failed" %}<span class="badge badge-cancelled">Dështoi</span><br><small class="muted">{{ e.last_error }}</small>
+              {% else %}<span class="badge badge-pending">Në pritje</span>{% if e.attempts %} <small class="muted">prova {{ e.attempts }}: {{ e.last_error }}</small>{% endif %}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </section>
+      {% endif %}
+
       <section class="card panel">
         <h2>Historia</h2>
         <ol class="timeline">

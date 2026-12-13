@@ -59,6 +59,24 @@ class Settings(BaseSettings):
     # dhe makina lirohet. 0 = mos i anulo kurrë.
     pending_expiry_hours: int = Field(default=24, ge=0)
 
+    # Adresa publike e faqes (për lidhjet në emaile), p.sh. "https://www.autoalba.al".
+    site_url: str = "http://localhost:8000"
+
+    # Emailet: "console" = vetëm në log (zhvillim), "smtp" = dërgim i vërtetë.
+    email_backend: Literal["console", "smtp"] = "console"
+    email_from: str | None = None  # p.sh. "Auto Alba <rezervime@autoalba.al>"
+    # Ngjyra kryesore në emaile (klientët e emailit s'lexojnë theme.css).
+    brand_color: str = Field(default="#1d4ed8", pattern=r"^#[0-9a-fA-F]{6}$")
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_tls: Literal["starttls", "ssl", "none"] = "starttls"
+    # Sa shpesh dërgohen emailet në pritje (0 = asnjëherë automatikisht, p.sh. në teste).
+    email_send_interval_seconds: int = Field(default=15, ge=0)
+    # Kush njoftohet për rezervimet e reja (bosh = askush).
+    staff_notify_emails: list[str] = Field(default_factory=list)
+
     # Pagesat: shto emrin këtu kur shtohet një ofrues i ri te payments/providers.
     payment_provider: Literal["cash"] = "cash"
 

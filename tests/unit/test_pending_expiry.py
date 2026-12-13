@@ -59,7 +59,9 @@ async def test_periodic_job_survives_errors_and_stops_on_cancel() -> None:
 async def test_lifespan_starts_and_stops_expiry_task(
     hours: int, expected_tasks: int, settings: Settings
 ) -> None:
-    settings = settings.model_copy(update={"pending_expiry_hours": hours})
+    settings = settings.model_copy(
+        update={"pending_expiry_hours": hours, "email_send_interval_seconds": 0}
+    )
     app = create_app(settings)
     before = asyncio.all_tasks()
     async with app.router.lifespan_context(app):

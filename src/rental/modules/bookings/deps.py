@@ -17,8 +17,14 @@ def get_booking_service(
     fleet: FleetServiceDep,
     customers: CustomerServiceDep,
 ) -> BookingService:
-    currency: str = request.app.state.settings.currency
-    return BookingService(BookingRepository(session), fleet, customers, currency)
+    settings = request.app.state.settings
+    return BookingService(
+        BookingRepository(session),
+        fleet,
+        customers,
+        settings.currency,
+        staff_emails=settings.staff_notify_emails,
+    )
 
 
 BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]

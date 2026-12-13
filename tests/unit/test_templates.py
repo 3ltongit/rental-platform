@@ -96,3 +96,20 @@ def test_cover_uses_client_photo_when_present(settings: Settings, tmp_path: Any)
     (branding / "static" / "cover.webp").write_bytes(b"x")
     custom = settings.model_copy(update={"branding_dir": branding})
     assert create_templates(custom).env.globals["cover_url"] == "/brand/cover.webp"
+
+
+def test_html_to_text_keeps_content_and_links() -> None:
+    from rental.modules.bookings.emails import html_to_text
+
+    markup = (
+        "<html><head><style>p{color:red}</style></head><body>"
+        "<h1>Faleminderit!</h1><p>Referenca: <strong>AB12CD34</strong></p>"
+        "<table><tr><td>Gjithsej</td><td>120.00 EUR</td></tr></table>"
+        '<p><a href="https://shembull.al/makinat">Shiko makinat</a> &amp; më shumë</p>'
+        "</body></html>"
+    )
+    text = html_to_text(markup)
+    assert "color:red" not in text and "<" not in text
+    assert "Faleminderit!" in text and "Referenca: AB12CD34" in text
+    assert "Gjithsej 120.00 EUR" in text
+    assert "Shiko makinat (https://shembull.al/makinat) & më shumë" in text

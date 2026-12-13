@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, exists, func, insert, or_, select, update
+from sqlalchemy import Select, exists, func, insert, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +12,9 @@ from rental.modules.bookings.models import (
     Booking,
     BookingEvent,
     BookingStatus,
+    EmailKind,
     Extra,
+    OutboundEmail,
 )
 from rental.modules.bookings.schemas import BookingFilters
 from rental.modules.customers.models import Customer
@@ -118,6 +120,19 @@ class BookingRepository:
         )
         expired = list(result.all())
         if expired:
+            await self.session.execute(
+                insert(OutboundEmail).from_select(
+                    ["booking_id", "kind", "recipient", "language"],
+                    select(
+                        Booking.id,
+                        literal(EmailKind.BOOKING_CANCELLED.value),
+                        Customer.email,
+                        Customer.language,
+                    )
+                    .join(Customer, Customer.id == Booking.customer_id)
+                    .where(Booking.id.in_(expired)),
+                )
+            )
             await self.session.execute(
                 insert(BookingEvent),
                 [

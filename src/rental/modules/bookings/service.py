@@ -8,12 +8,14 @@ from typing import Protocol
 from sqlalchemy.dialects.postgresql import Range
 
 from rental.core.exceptions import ConflictError, DomainError, NotFoundError
+from rental.modules.bookings.emails import queue_email, queue_staff_emails
 from rental.modules.bookings.models import (
     Booking,
     BookingEvent,
     BookingExtra,
     BookingSource,
     BookingStatus,
+    EmailKind,
     Extra,
 )
 from rental.modules.bookings.pricing import (
@@ -98,12 +100,14 @@ class BookingService:
         fleet: FleetService,
         customers: CustomerService,
         currency: str,
+        staff_emails: Sequence[str] = (),
     ) -> None:
         self.repo = repo
         # Modulet komunikojnë përmes shërbimeve, jo repository-ve.
         self.fleet = fleet
         self.customers = customers
         self.currency = currency
+        self.staff_emails = staff_emails  # kush njoftohet për rezervimet e reja
 
     async def quote(
         self,
@@ -195,6 +199,9 @@ class BookingService:
                 )
             ],
         )
+        # Kutia dalëse: ruhen bashkë me rezervimin, dërgohen nga detyra në sfond.
+        queue_email(booking, EmailKind.BOOKING_RECEIVED, customer.email, customer.language)
+        queue_staff_emails(booking, self.staff_emails)
         for _ in range(REFERENCE_ATTEMPTS):
             booking.reference = _new_reference()
             try:
