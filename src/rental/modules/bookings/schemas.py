@@ -144,6 +144,11 @@ class BookingFilters(BaseModel):
     from_: AwareDatetime | None = Field(default=None, alias="from")
     to: AwareDatetime | None = None
     q: str | None = Field(default=None, min_length=2, max_length=100)  # referencë, emër, email
+    # Marrja / kthimi i planifikuar brenda [nga, deri): p.sh. "kush merr makinë sot".
+    pickup_from: AwareDatetime | None = None
+    pickup_to: AwareDatetime | None = None
+    return_from: AwareDatetime | None = None
+    return_to: AwareDatetime | None = None
     order: Literal["pickup_asc", "pickup_desc", "created_desc"] = "created_desc"
     limit: int = Field(default=50, ge=1, le=200)
     offset: int = Field(default=0, ge=0)

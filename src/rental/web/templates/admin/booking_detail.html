@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}
+{% block title %}Rezervimi {{ booking.reference }}{% endblock %}
+{% block content %}
+<a class="back-link" href="/admin/rezervimet">← Rezervimet</a>
+{% include "admin/_booking_detail.html" %}
+{% endblock %}

@@ -1,0 +1,330 @@
+"""Paneli i adminit për rezervimet (HTML + HTMX). Kërkon login të stafit.
+
+    /admin                         paneli i ditës
+    /admin/rezervimet              lista me filtra
+    /admin/rezervimet/{id}         detaji + veprimet
+    POST /admin/rezervimet/{id}/<veprimi>   kthen detajin e përditësuar
+
+Logjika është e njëjta me API-në (BookingAdminService); këtu vetëm lexohen formularët
+dhe shfaqen rezultatet. Çdo veprim regjistrohet në histori me emrin e punonjësit.
+"""
+
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, time, timedelta
+from typing import Annotated, Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import HTMLResponse
+from pydantic import ValidationError
+
+from rental.core.database import SessionDep
+from rental.core.exceptions import DomainError
+from rental.modules.bookings.admin import ALLOWED_FROM, BookingAdminService
+from rental.modules.bookings.deps import BookingServiceDep
+from rental.modules.bookings.models import Booking, BookingStatus
+from rental.modules.bookings.repository import BookingRepository
+from rental.modules.bookings.schemas import (
+    BookingFilters,
+    CancelIn,
+    ChangeCarIn,
+    HandoverIn,
+    RescheduleIn,
+    ReturnIn,
+    SwapCarIn,
+)
+from rental.modules.fleet.deps import FleetServiceDep
+from rental.modules.staff.auth import CurrentStaff, current_staff
+from rental.modules.staff.web import render_admin
+
+router = APIRouter(
+    prefix="/admin",
+    tags=["admin-web"],
+    include_in_schema=False,
+    dependencies=[Depends(current_staff)],  # çdo faqe kërkon login (dhe CSRF për POST)
+)
+
+S = BookingStatus
+PAGE_SIZE = 25
+
+
+def get_panel_service(
+    staff: CurrentStaff, session: SessionDep, fleet: FleetServiceDep
+) -> BookingAdminService:
+    return BookingAdminService(BookingRepository(session), fleet, actor=staff.full_name)
+
+
+PanelServiceDep = Annotated[BookingAdminService, Depends(get_panel_service)]
+
+
+def _tz(request: Request) -> ZoneInfo:
+    tz: ZoneInfo = request.app.state.settings.tz
+    return tz
+
+
+def _local_input(value: datetime, tz: ZoneInfo) -> str:
+    """Për <input type=datetime-local>."""
+    return value.astimezone(tz).strftime("%Y-%m-%dT%H:%M")
+
+
+def _parse_local(value: str, tz: ZoneInfo) -> datetime | None:
+    try:
+        return datetime.fromisoformat(value).replace(tzinfo=tz) if value else None
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- Paneli i ditës
+
+
+@router.get("", response_class=HTMLResponse)
+async def dashboard(request: Request, service: PanelServiceDep) -> HTMLResponse:
+    tz = _tz(request)
+    now = datetime.now(UTC)
+    today = datetime.combine(now.astimezone(tz).date(), time(0), tzinfo=tz)
+    tomorrow = today + timedelta(days=1)
+
+    async def section(**filters: Any) -> list[Booking]:
+        items, _ = await service.list(BookingFilters(limit=50, order="pickup_asc", **filters))
+        return list(items)
+
+    context = {
+        "today": today,
+        "pickups": await section(
+            status=[S.PENDING, S.CONFIRMED], pickup_from=today, pickup_to=tomorrow
+        ),
+        "returns": await section(status=[S.ACTIVE], return_from=today, return_to=tomorrow),
+        "overdue": await section(status=[S.ACTIVE], return_to=now),
+        "pending": await section(status=[S.PENDING]),
+    }
+    return render_admin(request, "admin/dashboard.html", context)
+
+
+# ---------------------------------------------------------------- Lista
+
+
+@router.get("/rezervimet", response_class=HTMLResponse)
+async def bookings_list(
+    request: Request,
+    service: PanelServiceDep,
+    q: str = "",
+    nga: str = "",
+    deri: str = "",
+    faqja: int = 1,
+) -> HTMLResponse:
+    tz = _tz(request)
+    raw_status = request.query_params.get("status", "")  # "status" zë emrin e modulit fastapi
+    start = _parse_local(f"{nga}T00:00", tz) if nga else None
+    day_after = _parse_local(f"{deri}T00:00", tz) if deri else None
+    end = day_after + timedelta(days=1) if day_after else None  # përfshin gjithë ditën "deri"
+    page = max(1, faqja)
+    filters = BookingFilters.model_validate(
+        {
+            "status": [raw_status] if raw_status in {s.value for s in S} else [],
+            "q": q.strip() if len(q.strip()) >= 2 else None,
+            "from": start,
+            "to": end,
+            "order": "pickup_desc",
+            "limit": PAGE_SIZE,
+            "offset": (page - 1) * PAGE_SIZE,
+        }
+    )
+    items, total = await service.list(filters)
+    context = {
+        "bookings": items,
+        "total": total,
+        "page": page,
+        "pages": max(1, -(-total // PAGE_SIZE)),
+        "filters": {"q": q, "status": raw_status, "nga": nga, "deri": deri},
+        "statuses": list(S),
+    }
+    is_htmx = request.headers.get("HX-Request") == "true"
+    name = "admin/_booking_table.html" if is_htmx else "admin/bookings.html"
+    return render_admin(request, name, context)
+
+
+# ---------------------------------------------------------------- Detaji dhe veprimet
+
+
+async def _detail_context(
+    request: Request, booking: Booking, booking_service: BookingServiceDep
+) -> dict[str, Any]:
+    tz = _tz(request)
+    now = datetime.now(UTC)
+    # Makinat që mund të zënë vendin e kësaj: të lira në periudhën përkatëse.
+    candidates: list[Any] = []
+    if booking.status in ALLOWED_FROM["change_car"] | ALLOWED_FROM["swap_car"]:
+        start = max(now, booking.pickup_at) if booking.status is S.ACTIVE else booking.pickup_at
+        if start < booking.return_at:
+            free = await booking_service.available_car_ids(start, booking.return_at)
+            candidates = [
+                c
+                for c in await booking_service.fleet.list_cars()
+                if c.id in free and c.id != booking.car_id
+            ]
+    return {
+        "booking": booking,
+        "can": {action: booking.status in allowed for action, allowed in ALLOWED_FROM.items()},
+        "candidates": candidates,
+        "pickup_input": _local_input(booking.pickup_at, tz),
+        "return_input": _local_input(booking.return_at, tz),
+        "now_input": _local_input(now, tz),
+    }
+
+
+@router.get("/rezervimet/{booking_id}", response_class=HTMLResponse)
+async def booking_detail(
+    request: Request,
+    booking_id: int,
+    service: PanelServiceDep,
+    booking_service: BookingServiceDep,
+) -> HTMLResponse:
+    booking = await service.get(booking_id)
+    context = await _detail_context(request, booking, booking_service)
+    return render_admin(request, "admin/booking_detail.html", context)
+
+
+Action = Callable[[BookingAdminService, int, dict[str, str], ZoneInfo, datetime], Awaitable[Any]]
+
+
+def _when(form: dict[str, str], key: str, tz: ZoneInfo) -> datetime | None:
+    return _parse_local(form.get(key, ""), tz)
+
+
+def _handover(form: dict[str, str], tz: ZoneInfo) -> dict[str, Any]:
+    return {
+        "odometer_km": form.get("odometer_km") or None,
+        "fuel_level": form.get("fuel_level") or None,
+        "at": _when(form, "at", tz),
+    }
+
+
+ACTIONS: dict[str, tuple[Action, str]] = {
+    "konfirmo": (
+        lambda s, i, f, tz, now: s.confirm(i),
+        "Rezervimi u konfirmua.",
+    ),
+    "anulo": (
+        lambda s, i, f, tz, now: s.cancel(
+            i, CancelIn.model_validate({"reason": f.get("reason", "").strip()}).reason, now=now
+        ),
+        "Rezervimi u anulua.",
+    ),
+    "dorezo": (
+        lambda s, i, f, tz, now: s.pick_up(i, HandoverIn.model_validate(_handover(f, tz)), now=now),
+        "Makina u dorëzua te klienti.",
+    ),
+    "kthim": (
+        lambda s, i, f, tz, now: s.return_car(
+            i,
+            ReturnIn.model_validate(
+                _handover(f, tz)
+                | {
+                    "waive_late_fee": "waive_late_fee" in f,
+                    "waive_fuel_charge": "waive_fuel_charge" in f,
+                }
+            ),
+            now=now,
+        ),
+        "Makina u kthye. Rezervimi u mbyll.",
+    ),
+    "datat": (
+        lambda s, i, f, tz, now: s.reschedule(
+            i,
+            RescheduleIn.model_validate(
+                {"pickup_at": _when(f, "pickup_at", tz), "return_at": _when(f, "return_at", tz)}
+            ),
+            now=now,
+        ),
+        "Datat u ndryshuan.",
+    ),
+    "makina": (
+        lambda s, i, f, tz, now: s.change_car(
+            i,
+            ChangeCarIn.model_validate(
+                {"car_id": f.get("car_id") or None, "keep_price": "keep_price" in f}
+            ),
+            now=now,
+        ),
+        "Makina u ndryshua.",
+    ),
+    "nderro": (
+        lambda s, i, f, tz, now: s.swap_car(
+            i,
+            SwapCarIn.model_validate(
+                {
+                    "car_id": f.get("car_id") or None,
+                    "reason": f.get("reason", "").strip(),
+                    "returned_odometer_km": f.get("returned_odometer_km") or None,
+                    "returned_fuel_level": f.get("returned_fuel_level") or None,
+                    "odometer_km": f.get("odometer_km") or None,
+                    "fuel_level": f.get("fuel_level") or None,
+                    "at": _when(f, "at", tz),
+                }
+            ),
+            now=now,
+        ),
+        "Makina u ndërrua.",
+    ),
+    "shenime": (
+        lambda s, i, f, tz, now: s.update_notes(i, f.get("internal_notes", "").strip() or None),
+        "Shënimet u ruajtën.",
+    ),
+}
+
+FIELD_LABELS = {
+    "reason": "Arsyeja",
+    "odometer_km": "Kilometrazhi",
+    "fuel_level": "Karburanti",
+    "returned_odometer_km": "Kilometrazhi i makinës që kthehet",
+    "returned_fuel_level": "Karburanti i makinës që kthehet",
+    "car_id": "Makina",
+    "pickup_at": "Marrja",
+    "return_at": "Kthimi",
+    "at": "Koha",
+}
+
+
+def _validation_message(exc: ValidationError) -> str:
+    parts = []
+    for error in exc.errors():
+        field = next((str(p) for p in reversed(error["loc"]) if isinstance(p, str)), "")
+        label = FIELD_LABELS.get(field, field or "Formulari")
+        if error["type"] in ("missing", "int_type", "int_parsing", "datetime_type"):
+            parts.append(f"{label}: plotësojeni.")
+        elif error["type"] in ("greater_than_equal", "less_than_equal"):
+            parts.append(f"{label}: vlerë jashtë kufijve.")
+        else:
+            parts.append(f"{label}: {str(error['msg']).removeprefix('Value error, ')}")
+    return " ".join(dict.fromkeys(parts))
+
+
+@router.post("/rezervimet/{booking_id}/{action}", response_class=HTMLResponse)
+async def booking_action(
+    request: Request,
+    booking_id: int,
+    action: str,
+    service: PanelServiceDep,
+    booking_service: BookingServiceDep,
+    session: SessionDep,
+) -> HTMLResponse:
+    if action not in ACTIONS:
+        return HTMLResponse("Veprim i panjohur.", status_code=status.HTTP_404_NOT_FOUND)
+    handler, success = ACTIONS[action]
+    form = {k: str(v) for k, v in (await request.form()).items() if isinstance(v, str)}
+    message: dict[str, str]
+    code = status.HTTP_200_OK
+    try:
+        await handler(service, booking_id, form, _tz(request), datetime.now(UTC))
+        message = {"kind": "success", "text": success}
+    except (ValidationError, DomainError) as exc:
+        # Asgjë nga veprimi i dështuar s'duhet ruajtur (sesioni bën commit në fund).
+        await session.rollback()
+        if isinstance(exc, ValidationError):
+            message, code = {"kind": "error", "text": _validation_message(exc)}, 422
+        else:
+            message, code = {"kind": "error", "text": exc.message}, exc.status_code
+
+    booking = await service.get(booking_id)
+    context = await _detail_context(request, booking, booking_service) | {"message": message}
+    return render_admin(request, "admin/_booking_detail.html", context, status_code=code)

@@ -33,6 +33,17 @@ LABELS = {
     "other": "Tjetër",
     "per_day": "në ditë",
     "per_booking": "një herë",
+    # Historia e rezervimit
+    "created": "U krijua",
+    "confirmed": "U konfirmua",
+    "cancelled": "U anulua",
+    "expired": "Skadoi pa konfirmim",
+    "picked_up": "Makina u dorëzua",
+    "returned": "Makina u kthye",
+    "rescheduled": "Datat u ndryshuan",
+    "car_changed": "Makina u ndryshua",
+    "car_swapped": "Makina u ndërrua gjatë qerasë",
+    "notes_updated": "Shënimet u përditësuan",
 }
 
 

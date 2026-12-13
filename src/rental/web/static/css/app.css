@@ -110,6 +110,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
   padding: .8rem 1rem; border-radius: var(--radius-sm); font-size: .95rem; margin: 0 0 1rem;
 }
 .alert-error { background: #fdf0ef; color: #9b3330; border: 1px solid #f6d7d5; }
+.alert-success { background: #eff8f1; color: #276338; border: 1px solid #d3ecd9; }
 
 /* ------------------------------------------------------------ Kërkimi dhe lista */
 

@@ -1,0 +1,174 @@
+{% from "admin/_macros.html" import status_badge %}
+{% set b = booking %}
+{% set cur = b.currency %}
+<div id="booking-detail" class="detail">
+  <header class="detail-head">
+    <div>
+      <h1><span class="ref">{{ b.reference }}</span> {{ status_badge(b.status) }}</h1>
+      <p class="muted">{{ b.pickup_at | local }} → {{ b.return_at | local }} · {{ b.rental_days }} ditë · krijuar {{ b.created_at | local }}</p>
+    </div>
+  </header>
+
+  {% if message %}
+  <div class="alert alert-{{ message.kind }}" role="{{ 'alert' if message.kind == 'error' else 'status' }}">{{ message.text }}</div>
+  {% endif %}
+
+  <div class="detail-grid">
+    <div class="detail-main">
+      <section class="card panel">
+        <h2>Klienti dhe shoferi</h2>
+        <dl class="kv">
+          <dt>Klienti</dt><dd>{{ b.customer.full_name }}{% if b.customer.is_blacklisted %} <span class="badge badge-cancelled">Listë e zezë</span>{% endif %}</dd>
+          <dt>Kontakt</dt><dd><a href="mailto:{{ b.customer.email }}">{{ b.customer.email }}</a> · <a href="tel:{{ b.customer.phone }}">{{ b.customer.phone }}</a></dd>
+          <dt>Shoferi</dt><dd>{{ b.driver_name }}, lindur {{ b.driver_birth_date.strftime("%d.%m.%Y") }}</dd>
+          <dt>Patenta</dt><dd>{{ b.driver_license_number }}, lëshuar {{ b.driver_license_issued_on.strftime("%d.%m.%Y") }}{% if b.driver_license_country %} ({{ b.driver_license_country }}){% endif %}</dd>
+          {% if b.flight_number %}<dt>Fluturimi</dt><dd>{{ b.flight_number }}</dd>{% endif %}
+          {% if b.customer_notes %}<dt>Shënim i klientit</dt><dd>{{ b.customer_notes }}</dd>{% endif %}
+        </dl>
+      </section>
+
+      <section class="card panel">
+        <h2>Makina</h2>
+        <dl class="kv">
+          <dt>Makina</dt><dd>{{ b.car.brand }} {{ b.car.model }} · <strong>{{ b.car.plate }}</strong></dd>
+          {% if b.picked_up_at %}<dt>Dorëzuar</dt><dd>{{ b.picked_up_at | local }} · {{ b.pickup_odometer_km }} km · karburanti {{ b.pickup_fuel_level }}%</dd>{% endif %}
+          {% for s in b.swaps %}<dt>Ndërruar</dt><dd>{{ s.swapped_at | local }}: {{ s.reason }} (kthyer {{ s.from_odometer_km }} km, {{ s.from_fuel_level }}%)</dd>{% endfor %}
+          {% if b.returned_at %}<dt>Kthyer</dt><dd>{{ b.returned_at | local }} · {{ b.return_odometer_km }} km · karburanti {{ b.return_fuel_level }}%</dd>{% endif %}
+          {% if b.cancelled_at %}<dt>Anuluar</dt><dd>{{ b.cancelled_at | local }}: {{ b.cancellation_reason }}</dd>{% endif %}
+        </dl>
+      </section>
+
+      <section class="card panel">
+        <h2>Çmimi</h2>
+        <table class="price-table">
+          <tr><td>{{ b.rental_days }} × {{ b.daily_price }} {{ cur }}</td><td>{{ b.base_price }} {{ cur }}</td></tr>
+          {% if b.discount > 0 %}<tr><td>Zbritje javore</td><td>−{{ b.discount }} {{ cur }}</td></tr>{% endif %}
+          {% if b.location_fees > 0 %}<tr><td>Tarifa e pikës</td><td>{{ b.location_fees }} {{ cur }}</td></tr>{% endif %}
+          {% if b.extras_total > 0 %}<tr><td>Shtesat ({{ b.extras | length }})</td><td>{{ b.extras_total }} {{ cur }}</td></tr>{% endif %}
+          <tr class="total"><th>Totali i rezervuar</th><th>{{ b.total_price }} {{ cur }}</th></tr>
+          {% if b.status.value == "completed" %}
+          {% if b.extra_km_charge > 0 %}<tr><td>Km shtesë</td><td>{{ b.extra_km_charge }} {{ cur }}</td></tr>{% endif %}
+          {% if b.late_days %}<tr><td>Vonesa ({{ b.late_days }} ditë)</td><td>{{ b.late_fee }} {{ cur }}</td></tr>{% endif %}
+          {% if b.fuel_charge > 0 %}<tr><td>Karburanti</td><td>{{ b.fuel_charge }} {{ cur }}</td></tr>{% endif %}
+          <tr class="total"><th>Për t'u paguar në kthim</th><th>{{ b.extra_charges_total }} {{ cur }}</th></tr>
+          {% endif %}
+          <tr class="deposit"><td>Depozita</td><td>{{ b.deposit }} {{ cur }}</td></tr>
+        </table>
+      </section>
+
+      <section class="card panel">
+        <h2>Historia</h2>
+        <ol class="timeline">
+          {% for e in b.events | reverse %}
+          <li><time>{{ e.created_at | local }}</time> <strong>{{ e.action | label }}</strong> · {{ e.actor }}{% if e.details %}<br><small>{{ e.details }}</small>{% endif %}</li>
+          {% else %}<li class="muted">Pa histori.</li>{% endfor %}
+        </ol>
+      </section>
+    </div>
+
+    <aside class="detail-actions">
+      {% if can.confirm %}
+      <form class="card panel" hx-post="/admin/rezervimet/{{ b.id }}/konfirmo" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <h2>Konfirmo</h2>
+        <button type="submit">Konfirmo rezervimin</button>
+      </form>
+      {% endif %}
+
+      {% if can.pick_up %}
+      <form class="card panel" hx-post="/admin/rezervimet/{{ b.id }}/dorezo" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <h2>Dorëzo makinën</h2>
+        <label>Kilometrazhi <input type="number" name="odometer_km" min="0" value="{{ b.car.odometer_km or '' }}" required></label>
+        <label>Karburanti (%) <input type="number" name="fuel_level" min="0" max="100" value="100" required></label>
+        <label>Koha <input type="datetime-local" name="at" value="{{ now_input }}"></label>
+        <button type="submit">Dorëzo</button>
+      </form>
+      {% endif %}
+
+      {% if can.return_car %}
+      <form class="card panel" hx-post="/admin/rezervimet/{{ b.id }}/kthim" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <h2>Prano kthimin</h2>
+        <label>Kilometrazhi <input type="number" name="odometer_km" min="0" required></label>
+        <label>Karburanti (%) <input type="number" name="fuel_level" min="0" max="100" required></label>
+        <label>Koha <input type="datetime-local" name="at" value="{{ now_input }}"></label>
+        <label class="check"><input type="checkbox" name="waive_late_fee"> Fal tarifën e vonesës</label>
+        <label class="check"><input type="checkbox" name="waive_fuel_charge"> Fal tarifën e karburantit</label>
+        <button type="submit">Prano kthimin</button>
+      </form>
+      {% endif %}
+
+      {% if can.reschedule %}
+      <details class="card panel action">
+        <summary>{{ "Ndrysho kthimin" if b.status.value == "active" else "Ndrysho datat" }}</summary>
+      <form hx-post="/admin/rezervimet/{{ b.id }}/datat" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        {% if b.status.value == "active" %}
+        <input type="hidden" name="pickup_at" value="{{ pickup_input }}">
+        {% else %}
+        <label>Marrja <input type="datetime-local" name="pickup_at" value="{{ pickup_input }}" required></label>
+        {% endif %}
+        <label>Kthimi <input type="datetime-local" name="return_at" value="{{ return_input }}" required></label>
+        <p class="muted small">Çmimi rillogaritet me çmimin ditor të rezervimit.</p>
+        <button type="submit">Ruaj datat</button>
+      </form>
+      </details>
+      {% endif %}
+
+      {% if can.change_car %}
+      <details class="card panel action">
+        <summary>Ndrysho makinën</summary>
+      <form hx-post="/admin/rezervimet/{{ b.id }}/makina" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        {% if candidates %}
+        <label>Makina e re
+          <select name="car_id" required>
+            {% for c in candidates %}<option value="{{ c.id }}">{{ c.brand }} {{ c.model }} · {{ c.plate }} · {{ c.daily_price }} {{ cur }}/ditë</option>{% endfor %}
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="keep_price"> Mbaj çmimin aktual (upgrade falas)</label>
+        <button type="submit">Ndrysho makinën</button>
+        {% else %}<p class="muted">Asnjë makinë tjetër e lirë në këto data.</p>{% endif %}
+      </form>
+      </details>
+      {% endif %}
+
+      {% if can.swap_car %}
+      <details class="card panel action">
+        <summary>Ndërro makinën (gjatë qerasë)</summary>
+      <form hx-post="/admin/rezervimet/{{ b.id }}/nderro" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        {% if candidates %}
+        <label>Arsyeja <input name="reason" required minlength="2" placeholder="p.sh. Defekt motori"></label>
+        <label>Km e makinës që kthehet <input type="number" name="returned_odometer_km" min="0" required></label>
+        <label>Karburanti i saj (%) <input type="number" name="returned_fuel_level" min="0" max="100" required></label>
+        <label>Makina e re
+          <select name="car_id" required>
+            {% for c in candidates %}<option value="{{ c.id }}">{{ c.brand }} {{ c.model }} · {{ c.plate }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Km e makinës së re <input type="number" name="odometer_km" min="0" required></label>
+        <label>Karburanti i saj (%) <input type="number" name="fuel_level" min="0" max="100" value="100" required></label>
+        <label>Koha <input type="datetime-local" name="at" value="{{ now_input }}"></label>
+        <button type="submit">Ndërro makinën</button>
+        {% else %}<p class="muted">Asnjë makinë tjetër e lirë deri në kthim.</p>{% endif %}
+      </form>
+      </details>
+      {% endif %}
+
+      {% if can.cancel %}
+      <details class="card panel action danger">
+        <summary>Anulo</summary>
+      <form hx-post="/admin/rezervimet/{{ b.id }}/anulo" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button"
+            hx-confirm="Ta anuloj rezervimin {{ b.reference }}? Makina lirohet për të tjerët.">
+        <label>Arsyeja <input name="reason" required minlength="2" placeholder="p.sh. Klienti anuloi me telefon"></label>
+        <button type="submit" class="button-danger">Anulo rezervimin</button>
+      </form>
+      </details>
+      {% endif %}
+
+      <details class="card panel action">
+        <summary>Shënime të brendshme</summary>
+      <form hx-post="/admin/rezervimet/{{ b.id }}/shenime" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <textarea name="internal_notes" rows="4" maxlength="5000" aria-label="Shënime të brendshme">{{ b.internal_notes or '' }}</textarea>
+        <button type="submit" class="button-ghost">Ruaj shënimet</button>
+      </form>
+      </details>
+    </aside>
+  </div>
+</div>

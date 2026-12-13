@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}Rezervimet{% endblock %}
+{% block content %}
+<h1>Rezervimet</h1>
+<form class="filters card" hx-get="/admin/rezervimet" hx-target="#booking-table" hx-push-url="true"
+      hx-trigger="submit, change, keyup changed delay:400ms from:input[name=q]">
+  <label class="grow">Kërko
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="Referenca, emri, email-i">
+  </label>
+  <label>Statusi
+    <select name="status">
+      <option value="">Të gjitha</option>
+      {% from "admin/_macros.html" import STATUS_LABELS %}
+      {% for s in statuses %}<option value="{{ s.value }}" {% if filters.status == s.value %}selected{% endif %}>{{ STATUS_LABELS[s.value] }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Nga <input type="date" name="nga" value="{{ filters.nga }}"></label>
+  <label>Deri <input type="date" name="deri" value="{{ filters.deri }}"></label>
+  <button type="submit">Filtro</button>
+</form>
+<div id="booking-table">{% include "admin/_booking_table.html" %}</div>
+{% endblock %}

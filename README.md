@@ -16,6 +16,20 @@ uv run uvicorn --factory rental.main:create_app --reload
 - Endpoint-et e shkrimit (p.sh. `POST /api/v1/cars`) kërkojnë header-in
   `X-API-Key: <RENTAL_ADMIN_API_KEY>`.
 
+## Paneli i adminit
+
+`/admin`, me llogari për çdo punonjës. S'ka regjistrim publik: llogaritë krijohen nga terminali
+(fjalëkalimi kërkohet pa u shfaqur, të paktën 10 shenja):
+
+```bash
+uv run python -m rental.cli create-staff arta@kompania.al "Arta Hoxha"
+uv run python -m rental.cli set-password arta@kompania.al   # mbyll edhe sesionet e tjera
+# Te klienti: docker compose exec app python -m rental.cli create-staff ...
+```
+
+Çdo veprim mbi një rezervim (nga paneli, API-ja ose sistemi) ruhet në historinë e tij me emrin
+e atij që e bëri.
+
 ## Kontrollet
 
 ```bash
@@ -44,10 +58,11 @@ uv run alembic upgrade head
 ## Klient i ri
 
 1. Te serveri i klientit kopjo `deploy/docker-compose.yml` dhe `deploy/Caddyfile`.
-2. Krijo `.env` nga `.env.example` (emri, domeni, fjalëkalimet, çelësi i adminit, versioni i image-it).
+2. Krijo `.env` nga `.env.example` (emri, domeni, fjalëkalimet, çelësat, versioni i image-it).
 3. Krijo `branding/static/` me `logo.svg` dhe `theme.css`
    (opsionale: `branding/templates/` për faqe të personalizuara).
 4. `docker compose up -d`
+5. Llogaria e parë e stafit: `docker compose exec app python -m rental.cli create-staff <email> "<emri>"`
 
 Përditësimi: ndrysho `RENTAL_IMAGE` te versioni i ri, pastaj
 `docker compose pull && docker compose up -d`.

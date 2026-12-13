@@ -1,14 +1,21 @@
 import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Protocol
 
 from sqlalchemy.dialects.postgresql import Range
 
 from rental.core.exceptions import ConflictError, DomainError, NotFoundError
-from rental.modules.bookings.models import Booking, BookingExtra, BookingStatus, Extra
+from rental.modules.bookings.models import (
+    Booking,
+    BookingEvent,
+    BookingExtra,
+    BookingSource,
+    BookingStatus,
+    Extra,
+)
 from rental.modules.bookings.pricing import (
     PriceBreakdown,
     calculate_price,
@@ -28,6 +35,12 @@ class BookingRepositoryProtocol(Protocol):
     async def get_extras(self, extra_ids: Sequence[int]) -> Sequence[Extra]: ...
     async def add(self, booking: Booking) -> Booking: ...
 
+
+# Kush e krijoi rezervimin, sipas burimit (për historinë).
+SOURCE_ACTORS = {
+    BookingSource.WEB: "Klienti (web)",
+    BookingSource.APP: "Klienti (aplikacioni)",
+}
 
 # 8 shifra hex = ~4 miliardë kombinime. Përplasjet janë shumë të rralla,
 # por të mundshme: provojmë me një referencë të re disa herë.
@@ -173,6 +186,13 @@ class BookingService:
             extra_km_price=car.extra_km_price,
             full_tank_price=car.full_tank_price,
             extras=extras,
+            events=[
+                BookingEvent(
+                    action="created",
+                    actor=SOURCE_ACTORS.get(data.source, "API"),
+                    created_at=datetime.now(UTC),
+                )
+            ],
         )
         for _ in range(REFERENCE_ATTEMPTS):
             booking.reference = _new_reference()

@@ -16,6 +16,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     "pillow>=11",
     "tzdata>=2024.1",
+    "pwdlib[argon2]>=0.2",
+    "itsdangerous>=2.2",
 ]
 
 [dependency-groups]

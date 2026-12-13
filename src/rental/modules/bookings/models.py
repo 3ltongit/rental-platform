@@ -10,6 +10,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint, Range
@@ -161,6 +162,12 @@ class Booking(Base, TimestampMixin):
     extras: Mapped[list["BookingExtra"]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", back_populates="booking"
     )
+    events: Mapped[list["BookingEvent"]] = relationship(
+        lazy="selectin",
+        cascade="all, delete-orphan",
+        order_by="BookingEvent.id",
+        back_populates="booking",
+    )
     swaps: Mapped[list["BookingCarSwap"]] = relationship(
         lazy="selectin",
         cascade="all, delete-orphan",
@@ -236,3 +243,21 @@ class BookingCarSwap(Base, TimestampMixin):
     to_fuel_level: Mapped[int]
 
     booking: Mapped[Booking] = relationship(back_populates="swaps")
+
+
+class BookingEvent(Base):
+    """Historia e rezervimit: çfarë ndodhi, kur dhe kush e bëri."""
+
+    __tablename__ = "booking_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    booking_id: Mapped[int] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), index=True
+    )
+    action: Mapped[str] = mapped_column(String(40))  # p.sh. "confirmed", "picked_up"
+    # Emri, jo lidhje me stafin: historia mbetet edhe kur një llogari fshihet.
+    actor: Mapped[str] = mapped_column(String(120))
+    details: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    booking: Mapped[Booking] = relationship(back_populates="events")

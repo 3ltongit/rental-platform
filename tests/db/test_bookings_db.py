@@ -319,3 +319,31 @@ async def test_enums_are_stored_as_values_for_sql_constraints(
         status, source = (await conn.execute(text("SELECT status, source FROM bookings"))).one()
         fuel = await conn.scalar(text("SELECT fuel FROM cars"))
     assert (status, source, fuel) == ("pending", "web", "hybrid")
+
+
+async def test_history_records_creation_actions_and_expiry(
+    api: AsyncClient, app: FastAPI, engine: AsyncEngine
+) -> None:
+    car_id = await _car(api)
+    first = ok(await book(api, car_id, future(0), 2), 201)
+    ok(await api.post(f"/api/v1/bookings/{first['id']}/confirm"))
+    stale = ok(await book(api, car_id, future(10), 2), 201)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE bookings SET created_at = now() - interval '2 days' WHERE id = :id"),
+            {"id": stale["id"]},
+        )
+    await expire_pending_bookings(app.state.sessionmaker, timedelta(hours=24))
+
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                text("SELECT booking_id, action, actor FROM booking_events ORDER BY id")
+            )
+        ).all()
+    assert [tuple(r) for r in rows] == [
+        (first["id"], "created", "Klienti (web)"),
+        (first["id"], "confirmed", "API"),
+        (stale["id"], "created", "Klienti (web)"),
+        (stale["id"], "expired", "Sistemi"),
+    ]

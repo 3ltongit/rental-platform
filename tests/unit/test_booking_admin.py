@@ -425,15 +425,14 @@ async def test_closed_bookings_cannot_be_rescheduled(status: BookingStatus) -> N
         await service.reschedule(1, _reschedule(NOW, 3), now=BEFORE)
 
 
-async def test_reschedule_is_recorded_in_internal_notes() -> None:
+async def test_reschedule_is_recorded_in_history_not_notes() -> None:
     service, booking, _ = _setup(S.CONFIRMED)
     booking.internal_notes = "Klient VIP"
     await service.reschedule(1, _reschedule(NOW, 5), now=BEFORE)
-    assert booking.internal_notes is not None
-    first, second = booking.internal_notes.split("\n")
-    assert first == "Klient VIP"
-    assert "Datat u ndryshuan" in second
-    assert "120.00 -> 200.00 EUR" in second
+    assert booking.internal_notes == "Klient VIP"  # shënimet e stafit s'preken
+    [event] = booking.events
+    assert (event.action, event.actor) == ("rescheduled", "API")
+    assert event.details is not None and "120.00 -> 200.00 EUR" in event.details
 
 
 def test_reschedule_requires_return_after_pickup() -> None:
@@ -540,12 +539,14 @@ async def test_change_car_only_before_pickup(status: BookingStatus) -> None:
         await service.change_car(1, ChangeCarIn(car_id=2), now=BEFORE)
 
 
-async def test_change_car_is_recorded_in_internal_notes() -> None:
+async def test_change_car_is_recorded_in_history() -> None:
     service, booking, _ = _setup_swap()
     await service.change_car(1, ChangeCarIn(car_id=2), now=BEFORE)
-    assert booking.internal_notes is not None
-    assert "Toyota Yaris (AA123BB) -> VW Tiguan (BB456CC)" in booking.internal_notes
-    assert "120.00 -> 210.00 EUR" in booking.internal_notes
+    [event] = booking.events
+    assert event.action == "car_changed"
+    assert event.details is not None
+    assert "Toyota Yaris (AA123BB) -> VW Tiguan (BB456CC)" in event.details
+    assert "120.00 -> 210.00 EUR" in event.details
 
 
 # ---------------------------------------------------------------- Ndërrimi gjatë qerasë
@@ -683,3 +684,19 @@ async def test_reschedule_after_swap_keeps_new_car_period_start() -> None:
         SWAP_AT,
         NOW + timedelta(days=5),
     )
+
+
+async def test_every_admin_action_is_recorded_with_actor() -> None:
+    service, booking, _ = _setup(S.PENDING)
+    service.actor = "Besa (stafi)"
+    await service.confirm(1)
+    await service.pick_up(1, _handover(50_000), now=NOW)
+    await service.return_car(1, _return(50_100, 100), now=DUE)
+    await service.update_notes(1, "OK")
+    assert [(e.action, e.actor) for e in booking.events] == [
+        ("confirmed", "Besa (stafi)"),
+        ("picked_up", "Besa (stafi)"),
+        ("returned", "Besa (stafi)"),
+        ("notes_updated", "Besa (stafi)"),
+    ]
+    assert all(e.created_at is not None for e in booking.events)

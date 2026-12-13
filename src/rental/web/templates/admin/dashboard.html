@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import booking_rows %}
+{% block title %}Sot{% endblock %}
+{% block content %}
+<h1>Sot <small>{{ today | local("%d.%m.%Y") }}</small></h1>
+
+{% set sections = [
+  ("overdue", "Kthime me vonesë", overdue, "return", "Asnjë vonesë."),
+  ("pickups", "Marrje sot", pickups, "pickup", "Asnjë marrje sot."),
+  ("returns", "Kthime sot", returns, "return", "Asnjë kthim sot."),
+  ("pending", "Presin konfirmim", pending, "pickup", "Asgjë për të konfirmuar."),
+] %}
+<div class="stats">
+  {% for key, title, items, _, _ in sections %}
+  <a class="stat card {% if key == 'overdue' and items %}stat-alert{% endif %}" href="#{{ key }}">
+    <span class="stat-value">{{ items | length }}</span><span class="stat-label">{{ title }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+{% for key, title, items, show, empty in sections %}
+{% if items or key != "overdue" %}
+<section id="{{ key }}" class="card panel">
+  <h2>{{ title }}</h2>
+  {% if items %}
+  <table class="table">
+    <thead><tr><th>Ref.</th><th>Klienti</th><th>Makina</th><th>{{ "Marrja" if show == "pickup" else "Kthimi" }}</th><th>Statusi</th></tr></thead>
+    <tbody>{{ booking_rows(items, show) }}</tbody>
+  </table>
+  {% else %}<p class="muted">{{ empty }}</p>{% endif %}
+</section>
+{% endif %}
+{% endfor %}
+{% endblock %}

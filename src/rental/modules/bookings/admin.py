@@ -16,14 +16,14 @@ Rezervimi i anuluar ose i përfunduar e liron makinën automatikisht
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
 
 from sqlalchemy.dialects.postgresql import Range
 
 from rental.core.exceptions import ConflictError, DomainError, NotFoundError
-from rental.modules.bookings.models import Booking, BookingCarSwap, BookingStatus
+from rental.modules.bookings.models import Booking, BookingCarSwap, BookingEvent, BookingStatus
 from rental.modules.bookings.pricing import (
     calculate_price,
     extra_km_charge,
@@ -120,9 +120,12 @@ class BookingAdminRepositoryProtocol(Protocol):
 
 
 class BookingAdminService:
-    def __init__(self, repo: BookingAdminRepositoryProtocol, fleet: FleetService) -> None:
+    def __init__(
+        self, repo: BookingAdminRepositoryProtocol, fleet: FleetService, *, actor: str = "API"
+    ) -> None:
         self.repo = repo
         self.fleet = fleet
+        self.actor = actor  # kush po vepron: emri i punonjësit, "API", "Sistemi"
 
     async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
         return await self.repo.list(filters)
@@ -136,6 +139,7 @@ class BookingAdminService:
     async def confirm(self, booking_id: int) -> Booking:
         booking = await self._get_for("confirm", booking_id)
         booking.status = S.CONFIRMED
+        self._record(booking, "confirmed")
         return await self.repo.save(booking)
 
     async def cancel(self, booking_id: int, reason: str, *, now: datetime) -> Booking:
@@ -143,6 +147,7 @@ class BookingAdminService:
         booking.status = S.CANCELLED
         booking.cancelled_at = now
         booking.cancellation_reason = reason
+        self._record(booking, "cancelled", reason)
         return await self.repo.save(booking)
 
     async def pick_up(self, booking_id: int, data: HandoverIn, *, now: datetime) -> Booking:
@@ -152,6 +157,7 @@ class BookingAdminService:
         booking.pickup_odometer_km = data.odometer_km
         booking.pickup_fuel_level = data.fuel_level
         await self.fleet.record_odometer(booking.car_id, data.odometer_km)
+        self._record(booking, "picked_up", f"{data.odometer_km} km, karburanti {data.fuel_level}%")
         return await self.repo.save(booking)
 
     async def return_car(self, booking_id: int, data: ReturnIn, *, now: datetime) -> Booking:
@@ -182,6 +188,14 @@ class BookingAdminService:
         booking.late_fee = Decimal(0) if data.waive_late_fee else late.fee
         booking.fuel_charge = Decimal(0) if data.waive_fuel_charge else fuel
         await self.fleet.record_odometer(booking.car_id, data.odometer_km)
+        self._record(
+            booking,
+            "returned",
+            f"{data.odometer_km} km, karburanti {data.fuel_level}%. "
+            f"Tarifa në kthim: {booking.extra_charges_total} {booking.currency}"
+            + (" (vonesa e falur)" if data.waive_late_fee else "")
+            + (" (karburanti i falur)" if data.waive_fuel_charge else ""),
+        )
         return await self.repo.save(booking)
 
     async def swap_car(self, booking_id: int, data: SwapCarIn, *, now: datetime) -> Booking:
@@ -223,9 +237,9 @@ class BookingAdminService:
         await self.fleet.record_odometer(old_car.id, data.returned_odometer_km)
         await self.fleet.record_odometer(car.id, data.odometer_km)
 
-        self._add_note(
+        self._record(
             booking,
-            now,
+            "car_swapped",
             f"Makina u ndërrua gjatë qerasë ({data.reason}): "
             f"{old_car.brand} {old_car.model} ({old_car.plate}) -> "
             f"{car.brand} {car.model} ({car.plate}). Çmimi nuk ndryshoi.",
@@ -280,9 +294,9 @@ class BookingAdminService:
         booking.extras_total = price.extras_total
         booking.total_price = price.total
 
-        self._add_note(
+        self._record(
             booking,
-            now,
+            "rescheduled",
             "Datat u ndryshuan: "
             f"{old_pickup:%Y-%m-%d %H:%M} deri {old_return:%Y-%m-%d %H:%M} -> "
             f"{data.pickup_at:%Y-%m-%d %H:%M} deri {data.return_at:%Y-%m-%d %H:%M}. "
@@ -329,20 +343,26 @@ class BookingAdminService:
             booking.total_price = price.total
 
         terms = "çmimi u ruajt" if data.keep_price else "çmimi u rillogarit"
-        self._add_note(
+        self._record(
             booking,
-            now,
+            "car_changed",
             f"Makina u ndërrua: {old_car.brand} {old_car.model} ({old_car.plate}) -> "
             f"{car.brand} {car.model} ({car.plate}), {terms}. "
             f"Totali: {old_total} -> {booking.total_price} {booking.currency}.",
         )
         return await self.repo.save(booking)
 
-    @staticmethod
-    def _add_note(booking: Booking, now: datetime, text: str) -> None:
-        note = f"[{now:%Y-%m-%d %H:%M}] {text}"
-        notes = booking.internal_notes
-        booking.internal_notes = f"{notes}\n{note}" if notes else note
+    def _record(self, booking: Booking, action: str, details: str | None = None) -> None:
+        """Shton një rresht në historinë e rezervimit (kush, çfarë, kur)."""
+        booking.events.append(
+            BookingEvent(
+                action=action,
+                actor=self.actor,
+                details=details,
+                # Vendoset këtu (jo vetëm nga databaza) që të lexohet menjëherë pas ruajtjes.
+                created_at=datetime.now(UTC),
+            )
+        )
 
     @staticmethod
     def _reprice_extras(booking: Booking, data: RescheduleIn) -> Decimal:
@@ -356,6 +376,7 @@ class BookingAdminService:
     async def update_notes(self, booking_id: int, internal_notes: str | None) -> Booking:
         booking = await self.get(booking_id)
         booking.internal_notes = internal_notes
+        self._record(booking, "notes_updated")
         return await self.repo.save(booking)
 
     async def _get_for(self, action: str, booking_id: int) -> Booking:

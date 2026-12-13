@@ -1,0 +1,85 @@
+/* Paneli i adminit: i njëjti sistem si faqet publike (app.css), më kompakt. */
+body.admin { font-size: 15px; }
+.admin-header {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: .6rem clamp(1rem, 3vw, 2rem);
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.admin-header .brand { font-weight: 700; color: var(--color-text); text-decoration: none; }
+.admin-header nav { display: flex; gap: .25rem; flex: 1; }
+.admin-header nav a { padding: .4rem .8rem; border-radius: 999px; color: var(--color-text); text-decoration: none; font-weight: 500; }
+.admin-header nav a:hover { background: var(--primary-softer); }
+.admin-header nav a[aria-current="page"] { background: var(--primary-soft); color: var(--color-primary); }
+.logout { display: flex; align-items: center; gap: .75rem; }
+.admin-main { max-width: 1280px; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem; }
+
+.button-ghost { background: transparent; color: var(--color-text); box-shadow: none; border: 1px solid var(--color-border); }
+.button-ghost:hover { background: var(--primary-softer); color: var(--color-text); }
+.button-danger { background: #c2413d; box-shadow: none; }
+.button-danger:hover { background: #a33532; }
+
+.panel { padding: 1.1rem 1.25rem; margin-bottom: 1rem; border-radius: var(--radius); }
+.panel h2 { font-size: 1rem; margin-bottom: .75rem; }
+
+.login { max-width: 380px; margin: 10vh auto 0; }
+.login form { display: grid; gap: 1rem; margin-top: 1rem; }
+
+/* Paneli i ditës */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: 1rem 0 1.5rem; }
+.stat { display: flex; flex-direction: column; gap: .2rem; text-decoration: none; color: var(--color-text); border-radius: var(--radius); padding: 1rem 1.2rem; }
+.stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+.stat-label { color: var(--color-muted); font-size: .9rem; }
+.stat-alert { background: #fdf0ef; }
+.stat-alert .stat-value { color: #b4413e; }
+
+/* Tabelat */
+.table { width: 100%; border-collapse: collapse; }
+.table th { text-align: left; font-size: .8rem; font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: .04em; padding: .5rem .6rem; border-bottom: 1px solid var(--color-border); }
+.table td { padding: .65rem .6rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.table tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: var(--primary-softer); }
+.table small { font-size: .82rem; }
+.ref { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 600; letter-spacing: .03em; }
+.pager { display: flex; justify-content: center; gap: 1.25rem; align-items: center; margin-top: 1rem; }
+
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; vertical-align: middle; }
+.badge-pending { background: #fff4de; color: #8a5a00; }
+.badge-confirmed { background: #e8f0fe; color: #2350a8; }
+.badge-active { background: #e6f6ec; color: #22693a; }
+.badge-completed { background: #f0f0ee; color: #5b5f66; }
+.badge-cancelled { background: #fdecec; color: #a33532; }
+
+.filters { display: flex; flex-wrap: wrap; gap: .9rem; align-items: end; padding: 1rem 1.2rem; margin-bottom: 1rem; border-radius: var(--radius); }
+.filters label { flex: 0 1 170px; }
+.filters .grow { flex: 1 1 260px; }
+
+/* Detaji */
+.detail-head h1 { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 980px) { .detail-grid { grid-template-columns: minmax(0, 1fr); } }
+.detail-actions form { display: grid; gap: .7rem; }
+.detail-actions form.danger { border: 1px solid #f6d7d5; }
+.check { flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; }
+.check input { width: auto; }
+.small { font-size: .85rem; margin: 0; }
+
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1.25rem; margin: 0; }
+.kv dt { color: var(--color-muted); }
+.kv dd { margin: 0; }
+
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+.timeline li { padding-left: 1rem; border-left: 2px solid var(--primary-soft); }
+.timeline time { color: var(--color-muted); font-size: .85rem; margin-right: .35rem; }
+
+/* Veprimet dytësore janë të palosura; hapen me një klik. */
+details.action { padding: 0; }
+details.action > summary {
+  cursor: pointer; list-style: none; padding: .9rem 1.25rem; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: center;
+}
+details.action > summary::-webkit-details-marker { display: none; }
+details.action > summary::after { content: "+"; color: var(--color-muted); font-size: 1.2rem; }
+details.action[open] > summary::after { content: "−"; }
+details.action > form { display: grid; gap: .7rem; padding: 0 1.25rem 1.1rem; }
+details.action.danger > summary { color: #a33532; }

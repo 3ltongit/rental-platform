@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{ default_language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}Paneli{% endblock %} – {{ company_name }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/admin.css">
+  <link rel="stylesheet" href="/brand/theme.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <meta name="htmx-config" content='{"responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "4..", "swap": true, "error": false}, {"code": "...", "swap": false, "error": true}]}'>
+</head>
+{# Token-i CSRF dërgohet automatikisht nga HTMX në çdo kërkesë. #}
+<body class="admin" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+  {% if staff %}
+  <header class="admin-header">
+    <a class="brand" href="/admin">{{ company_name }} <small>Paneli</small></a>
+    <nav>
+      <a href="/admin" {% if request.url.path == "/admin" %}aria-current="page"{% endif %}>Sot</a>
+      <a href="/admin/rezervimet" {% if request.url.path.startswith("/admin/rezervimet") %}aria-current="page"{% endif %}>Rezervimet</a>
+    </nav>
+    <form method="post" action="/admin/dalja" class="logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <span class="muted">{{ staff.full_name }}</span>
+      <button type="submit" class="button-ghost">Dil</button>
+    </form>
+  </header>
+  {% endif %}
+  <main class="admin-main">{% block content %}{% endblock %}</main>
+</body>
+</html>

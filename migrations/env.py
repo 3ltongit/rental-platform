@@ -10,6 +10,7 @@ from rental.core.database import Base, create_engine
 from rental.modules.bookings import models as _bookings  # noqa: F401
 from rental.modules.customers import models as _customers  # noqa: F401
 from rental.modules.fleet import models as _fleet  # noqa: F401
+from rental.modules.staff import models as _staff  # noqa: F401
 
 target_metadata = Base.metadata
 

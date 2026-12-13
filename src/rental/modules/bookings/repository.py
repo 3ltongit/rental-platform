@@ -1,13 +1,19 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, exists, func, or_, select, update
+from sqlalchemy import Select, exists, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rental.core.exceptions import ConflictError
-from rental.modules.bookings.models import BLOCKING_STATUSES, Booking, BookingStatus, Extra
+from rental.modules.bookings.models import (
+    BLOCKING_STATUSES,
+    Booking,
+    BookingEvent,
+    BookingStatus,
+    Extra,
+)
 from rental.modules.bookings.schemas import BookingFilters
 from rental.modules.customers.models import Customer
 
@@ -76,6 +82,15 @@ class BookingRepository:
             query = query.where(
                 Booking.period.overlaps(Range(filters.from_, filters.to, bounds="[)"))
             )
+        pickup, returned = func.lower(Booking.period), func.upper(Booking.period)
+        for column, value, op in (
+            (pickup, filters.pickup_from, "ge"),
+            (pickup, filters.pickup_to, "lt"),
+            (returned, filters.return_from, "ge"),
+            (returned, filters.return_to, "lt"),
+        ):
+            if value is not None:
+                query = query.where(column >= value if op == "ge" else column < value)
         if filters.q:
             pattern = f"%{filters.q.strip()}%"
             query = query.join(Customer, Customer.id == Booking.customer_id).where(
@@ -90,13 +105,29 @@ class BookingRepository:
 
     async def expire_pending(self, created_before: datetime, now: datetime, reason: str) -> int:
         """Anulon me një UPDATE të vetëm; i sigurt edhe kur ekzekutohet paralelisht."""
-        result = await self.session.execute(
+        result = await self.session.scalars(
             update(Booking)
             .where(Booking.status == BookingStatus.PENDING, Booking.created_at < created_before)
             .values(status=BookingStatus.CANCELLED, cancelled_at=now, cancellation_reason=reason)
+            .returning(Booking.id)
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount or 0  # type: ignore[attr-defined]
+        expired = list(result.all())
+        if expired:
+            await self.session.execute(
+                insert(BookingEvent),
+                [
+                    {
+                        "booking_id": booking_id,
+                        "action": "expired",
+                        "actor": "Sistemi",
+                        "details": reason,
+                        "created_at": now,
+                    }
+                    for booking_id in expired
+                ],
+            )
+        return len(expired)
 
     async def save(self, booking: Booking) -> Booking:
         try:

@@ -1,0 +1,18 @@
+{% set STATUS_LABELS = {
+  "pending": "Pret konfirmim", "confirmed": "Konfirmuar", "active": "Te klienti",
+  "completed": "Përfunduar", "cancelled": "Anuluar"} %}
+{% macro status_badge(status) -%}
+<span class="badge badge-{{ status.value }}">{{ STATUS_LABELS.get(status.value, status.value) }}</span>
+{%- endmacro %}
+
+{% macro booking_rows(bookings, show="pickup") %}
+{% for b in bookings %}
+<tr>
+  <td><a href="/admin/rezervimet/{{ b.id }}" class="ref">{{ b.reference }}</a></td>
+  <td>{{ b.customer.full_name }}<br><small>{{ b.customer.phone }}</small></td>
+  <td>{{ b.car.brand }} {{ b.car.model }}<br><small>{{ b.car.plate }}</small></td>
+  <td>{{ (b.pickup_at if show == "pickup" else b.return_at) | local }}</td>
+  <td>{{ status_badge(b.status) }}</td>
+</tr>
+{% endfor %}
+{% endmacro %}

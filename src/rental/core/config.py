@@ -23,8 +23,10 @@ class Settings(BaseSettings):
     # Aplikacioni
     environment: Literal["dev", "test", "prod"] = "dev"
     debug: bool = False
-    # Mbron endpoint-et e shkrimit (header `X-API-Key`) derisa të ketë llogari përdoruesish.
+    # Mbron API-në e adminit (header `X-API-Key`), p.sh. për integrime.
     admin_api_key: SecretStr
+    # Nënshkruan cookie-t e sesionit të panelit. Ndryshimi i saj nxjerr jashtë gjithë stafin.
+    secret_key: SecretStr = Field(min_length=32)
 
     # Klienti (branding)
     company_name: str = "Rent a Car"

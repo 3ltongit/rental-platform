@@ -15,10 +15,13 @@ from rental.core.config import Settings, get_settings
 from rental.core.database import create_engine, create_sessionmaker
 from rental.core.exceptions import register_exception_handlers
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
+from rental.modules.bookings import admin_web as bookings_admin_web
 from rental.modules.bookings import api as bookings_api
 from rental.modules.bookings import jobs as bookings_jobs
 from rental.modules.bookings import web as bookings_web
 from rental.modules.fleet import api as fleet_api
+from rental.modules.staff import web as staff_web
+from rental.modules.staff.auth import register_auth
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -59,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = create_templates(settings)
 
     register_exception_handlers(app)
+    register_auth(app)
 
     # JSON API: për aplikacionin celular dhe integrime.
     api_v1 = APIRouter(prefix="/api/v1")
@@ -72,6 +76,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Faqet web (HTML + HTMX).
     app.include_router(bookings_web.router)
+
+    # Paneli i adminit (login me llogari stafi).
+    app.include_router(staff_web.router)
+    app.include_router(bookings_admin_web.router)
 
     @app.get("/", include_in_schema=False)
     async def home() -> RedirectResponse:

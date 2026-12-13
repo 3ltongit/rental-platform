@@ -1,6 +1,7 @@
 import os
 
 os.environ.setdefault("RENTAL_ADMIN_API_KEY", "test-admin-key")
+os.environ.setdefault("RENTAL_SECRET_KEY", "test-secret-key-test-secret-key-0123")
 os.environ.setdefault("RENTAL_ENVIRONMENT", "test")
 
 from collections.abc import AsyncIterator
