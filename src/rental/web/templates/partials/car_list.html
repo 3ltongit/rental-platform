@@ -1,7 +1,7 @@
 {% if period.error %}
 <div class="alert alert-error" role="alert">{{ period.error }}</div>
 {% elif period.valid %}
-<p class="result-note">Të lira nga <strong>{{ period.pickup_at | local }}</strong> deri <strong>{{ period.return_at | local }}</strong></p>
+<p class="result-note">{{ cars | length }} makina të lira nga <strong>{{ period.pickup_at | local }}</strong> deri <strong>{{ period.return_at | local }}</strong></p>
 {% endif %}
 
 {% if cars %}
@@ -10,6 +10,9 @@
 </div>
 {% else %}
 <div class="empty card">
-  {% if period.valid %}Asnjë makinë e lirë në këto data. Provoni data të tjera.{% else %}Nuk ka makina të disponueshme.{% endif %}
+  {% if filters and filters.active %}Asnjë makinë me këto filtra.
+    <a href="/makinat?nga={{ period.nga | urlencode }}&deri={{ period.deri | urlencode }}">Hiqi filtrat</a>
+  {% elif period.valid %}Asnjë makinë e lirë në këto data. Provoni data të tjera.
+  {% else %}Nuk ka makina të disponueshme.{% endif %}
 </div>
 {% endif %}

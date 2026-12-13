@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 
 from tests.db.conftest import book, future, make_car, make_category, make_location, ok
@@ -203,3 +204,98 @@ async def test_list_links_to_car_page(api: AsyncClient) -> None:
     car_id = await make_car(api, await make_category(api), "AA123BB", brand="Toyota", model="Yaris")
     page = await api.get("/makinat")
     assert f'href="/makinat/{car_id}-toyota-yaris"' in page.text
+
+
+# ---------------------------------------------------------------- Faqja kryesore dhe filtrat
+
+
+async def test_home_page_shows_categories_cars_and_locations(api: AsyncClient) -> None:
+    economy = await make_category(api, slug="ekonomike")
+    suv = await make_category(api, slug="suv")
+    await make_car(api, economy, "AA123BB", brand="Toyota", model="Yaris", daily_price="30")
+    await make_car(api, suv, "BB456CC", brand="Hyundai", model="Tucson", daily_price="65")
+    await make_location(api, fee="20", name={"sq": "Aeroporti Rinas"})
+
+    page = await api.get("/")
+    assert page.status_code == 200
+    html = page.text
+    assert "Gjeni makinën tuaj" in html and 'action="/makinat"' in html
+    assert "<strong>2</strong> makina" in html and "30.00 EUR" in html  # numri dhe çmimi më i ulët
+    assert 'href="/makinat?kategoria=suv"' in html
+    assert "Marrje në aeroport" in html  # vetëm sepse ka pikë aeroporti
+    assert "Aeroporti Rinas" in html
+
+
+async def test_home_page_without_cars_still_works(api: AsyncClient) -> None:
+    page = await api.get("/")
+    assert page.status_code == 200 and "Marrje në aeroport" not in page.text
+
+
+async def test_list_filters_and_sorting(api: AsyncClient) -> None:
+    economy = await make_category(api, slug="ekonomike")
+    suv = await make_category(api, slug="suv")
+    await make_car(
+        api,
+        economy,
+        "AA123BB",
+        brand="Toyota",
+        model="Yaris",
+        daily_price="30",
+        transmission="automatic",
+        fuel="hybrid",
+    )
+    await make_car(
+        api,
+        economy,
+        "BB456CC",
+        brand="Fiat",
+        model="Panda",
+        daily_price="25",
+        transmission="manual",
+        fuel="petrol",
+    )
+    await make_car(
+        api,
+        suv,
+        "CC789DD",
+        brand="Kia",
+        model="Sorento",
+        daily_price="70",
+        seats=7,
+        transmission="automatic",
+        fuel="diesel",
+    )
+
+    def names(html: str) -> list[str]:
+        return re.findall(r'<h2><a href="/makinat/\d+-[a-z0-9-]+">([^<]+)</a>', html)
+
+    async def get(**params: str) -> list[str]:
+        return names((await api.get("/makinat", params=params, headers=HTMX)).text)
+
+    assert await get() == ["Fiat Panda", "Toyota Yaris", "Kia Sorento"]  # nga më e lira
+    assert await get(rendit="cmimi_zbrites") == ["Kia Sorento", "Toyota Yaris", "Fiat Panda"]
+    assert await get(kategoria="suv") == ["Kia Sorento"]
+    assert await get(transmisioni="automatic", karburanti="hybrid") == ["Toyota Yaris"]
+    assert await get(vende="7") == ["Kia Sorento"]
+    empty = await api.get("/makinat", params={"kategoria": "suv", "vende": "9"}, headers=HTMX)
+    assert "Asnjë makinë me këto filtra" in empty.text
+
+
+async def test_contact_details_appear_when_configured(app: FastAPI) -> None:
+    from httpx import ASGITransport
+
+    from rental.core.templates import create_templates
+
+    settings = app.state.settings.model_copy(
+        update={
+            "contact_phone": "+355 69 123 4567",
+            "contact_whatsapp": "+355 69 123 4567",
+            "contact_email": "info@shembull.al",
+        }
+    )
+    app.state.templates = create_templates(settings)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        html = (await c.get("/")).text
+    assert 'href="tel:+355691234567"' in html
+    assert 'href="https://wa.me/355691234567"' in html
+    assert "mailto:info@shembull.al" in html

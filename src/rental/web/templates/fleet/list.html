@@ -2,17 +2,52 @@
 {% block title %}Makinat – {{ company_name }}{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>Gjeni makinën tuaj</h1>
-  <p>Zgjidhni datat dhe shihni menjëherë makinat e lira dhe çmimin total.</p>
-  <form class="search card" hx-get="/makinat" hx-target="#car-list" hx-push-url="true"
+  <h1>Makinat tona</h1>
+  <p>Zgjidhni datat për të parë makinat e lira dhe çmimin total.</p>
+  <form id="car-search" class="search card" hx-get="/makinat" hx-target="#car-list" hx-push-url="true"
         hx-trigger="submit, change">
-    <label>Marrja
-      <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required>
-    </label>
-    <label>Kthimi
-      <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required>
-    </label>
-    <button type="submit">Kërko makina të lira</button>
+    <div class="search-dates">
+      <label>Marrja
+        <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required>
+      </label>
+      <label>Kthimi
+        <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required>
+      </label>
+      <button type="submit">Kërko makina të lira</button>
+    </div>
+    <div class="filter-row">
+      {% if categories | length > 1 %}
+      <div class="chip-group" role="radiogroup" aria-label="Kategoria">
+        <label class="chip"><input type="radio" name="kategoria" value="" {% if not filters.kategoria %}checked{% endif %}><span>Të gjitha</span></label>
+        {% for c in categories %}
+        <label class="chip"><input type="radio" name="kategoria" value="{{ c.slug }}" {% if filters.kategoria == c.slug %}checked{% endif %}><span>{{ c.name | tr }}</span></label>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="filter-selects">
+        {% if transmissions | length > 1 %}
+        <label class="compact">Transmisioni
+          <select name="transmisioni"><option value="">Çdo lloj</option>
+            {% for t in transmissions %}<option value="{{ t }}" {% if filters.transmisioni == t %}selected{% endif %}>{{ t | label }}</option>{% endfor %}
+          </select></label>
+        {% endif %}
+        {% if fuels | length > 1 %}
+        <label class="compact">Karburanti
+          <select name="karburanti"><option value="">Çdo lloj</option>
+            {% for f in fuels %}<option value="{{ f }}" {% if filters.karburanti == f %}selected{% endif %}>{{ f | label }}</option>{% endfor %}
+          </select></label>
+        {% endif %}
+        <label class="compact">Vende
+          <select name="vende">
+            {% for n, text in [(0, "Çdo numër"), (4, "4+"), (5, "5+"), (7, "7+")] %}<option value="{{ n }}" {% if filters.vende == n %}selected{% endif %}>{{ text }}</option>{% endfor %}
+          </select></label>
+        <label class="compact">Rendit
+          <select name="rendit">
+            <option value="cmimi" {% if filters.rendit != "cmimi_zbrites" %}selected{% endif %}>Çmimi: më i ulëti</option>
+            <option value="cmimi_zbrites" {% if filters.rendit == "cmimi_zbrites" %}selected{% endif %}>Çmimi: më i larti</option>
+          </select></label>
+      </div>
+    </div>
   </form>
 </section>
 

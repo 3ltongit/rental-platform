@@ -8,7 +8,6 @@ from datetime import timedelta
 from importlib.metadata import version
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from rental.core.config import Settings, get_settings
@@ -82,10 +81,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(staff_web.router)
     app.include_router(bookings_admin_web.router)
     app.include_router(fleet_admin_web.router)
-
-    @app.get("/", include_in_schema=False)
-    async def home() -> RedirectResponse:
-        return RedirectResponse("/makinat")
 
     # Skedarët statikë: të përbashkët + ata të klientit (logo, theme.css).
     app.mount("/static", StaticFiles(directory=DEFAULT_TEMPLATES.parent / "static"), "static")

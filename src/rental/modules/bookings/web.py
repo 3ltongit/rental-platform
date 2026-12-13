@@ -27,7 +27,7 @@ from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
 from rental.modules.bookings.models import Extra
 from rental.modules.bookings.pricing import calculate_price
 from rental.modules.bookings.schemas import BookingCreate, ExtraChoice
-from rental.modules.fleet.deps import LocationServiceDep
+from rental.modules.fleet.deps import CategoryServiceDep, LocationServiceDep
 from rental.modules.fleet.models import Car
 
 router = APIRouter(tags=["web"], include_in_schema=False)
@@ -115,13 +115,50 @@ def _default_period(tz: ZoneInfo, now: datetime) -> tuple[str, str]:
 # ---------------------------------------------------------------- Lista e makinave
 
 
+@dataclass
+class CarFilters:
+    """Filtrat e listës (nga URL-ja, që kërkimi të ndahet me link)."""
+
+    kategoria: str = ""  # slug
+    transmisioni: str = ""
+    karburanti: str = ""
+    vende: int = 0  # të paktën
+    rendit: str = "cmimi"  # "cmimi" (lirë -> shtrenjtë) ose "cmimi_zbrites"
+
+    @property
+    def active(self) -> bool:
+        return bool(self.kategoria or self.transmisioni or self.karburanti or self.vende)
+
+    def apply(self, cars: list[Car]) -> list[Car]:
+        result = [
+            car
+            for car in cars
+            if (not self.kategoria or car.category.slug == self.kategoria)
+            and (not self.transmisioni or car.transmission.value == self.transmisioni)
+            and (not self.karburanti or car.fuel.value == self.karburanti)
+            and car.seats >= self.vende
+        ]
+        return sorted(result, key=lambda c: c.daily_price, reverse=self.rendit == "cmimi_zbrites")
+
+
 @router.get("/makinat", response_class=HTMLResponse)
 async def cars_page(
-    request: Request, service: BookingServiceDep, nga: str = "", deri: str = ""
+    request: Request,
+    service: BookingServiceDep,
+    categories: CategoryServiceDep,
+    nga: str = "",
+    deri: str = "",
+    kategoria: str = "",
+    transmisioni: str = "",
+    karburanti: str = "",
+    vende: int = 0,
+    rendit: str = "cmimi",
 ) -> HTMLResponse:
     now = datetime.now(UTC)
     period = _period(nga, deri, _tz(request), now)
-    cars = list(await service.fleet.list_cars())
+    filters = CarFilters(kategoria, transmisioni, karburanti, max(0, vende), rendit)
+    all_cars = list(await service.fleet.list_cars())
+    cars = filters.apply(all_cars)
     totals: dict[int, Decimal] = {}
     if period.valid:
         assert period.pickup_at and period.return_at  # noqa: S101 - valid e garanton
@@ -133,10 +170,65 @@ async def cars_page(
     if not nga and not deri:
         period.nga, period.deri = _default_period(_tz(request), now)
 
-    context = {"cars": cars, "period": period, "totals": totals}
+    context = {
+        "cars": cars,
+        "period": period,
+        "totals": totals,
+        "filters": filters,
+        # Vetëm kategoritë që kanë makina (s'ka kuptim një filtër bosh).
+        "categories": [
+            c
+            for c in await categories.list_active()
+            if any(x.category_id == c.id for x in all_cars)
+        ],
+        "transmissions": sorted({c.transmission.value for c in all_cars}),
+        "fuels": sorted({c.fuel.value for c in all_cars}),
+    }
     # Kërkesë HTMX -> vetëm lista; kërkesë normale -> faqja e plotë.
     name = "partials/car_list.html" if is_htmx(request) else "fleet/list.html"
     return _templates(request).TemplateResponse(request, name, context)
+
+
+# ---------------------------------------------------------------- Faqja kryesore
+
+FEATURED_CARS = 4
+
+
+@router.get("/", response_class=HTMLResponse)
+async def home(
+    request: Request,
+    service: BookingServiceDep,
+    categories: CategoryServiceDep,
+    locations: LocationServiceDep,
+) -> HTMLResponse:
+    cars = list(await service.fleet.list_cars())  # nga më e lira
+    # Në krye: makinat me foto (duken më mirë), pastaj të tjerat.
+    featured = sorted(cars, key=lambda c: not c.images)[:FEATURED_CARS]
+    category_cards = []
+    for category in await categories.list_active():
+        in_category = [c for c in cars if c.category_id == category.id]
+        if not in_category:
+            continue
+        cover = next((c.images[0] for c in in_category if c.images), None)
+        category_cards.append(
+            {
+                "category": category,
+                "count": len(in_category),
+                "from_price": min(c.daily_price for c in in_category),
+                "cover": cover,
+            }
+        )
+    nga, deri = _default_period(_tz(request), datetime.now(UTC))
+    context = {
+        "featured": featured,
+        "category_cards": category_cards,
+        "locations": await locations.list_active(),
+        "period": Period(nga=nga, deri=deri),
+        "totals": {},
+        "car_count": len(cars),
+        "min_price": min((c.daily_price for c in cars), default=None),
+    }
+    return _templates(request).TemplateResponse(request, "home.html", context)
 
 
 # ---------------------------------------------------------------- Faqja e makinës

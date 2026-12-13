@@ -37,12 +37,6 @@ async def test_html_error_messages_are_escaped(settings: Settings) -> None:
     assert "&lt;script&gt;" in response.text
 
 
-async def test_root_redirects_to_cars(client: AsyncClient) -> None:
-    response = await client.get("/")
-    assert response.status_code == 307
-    assert response.headers["location"] == "/makinat"
-
-
 async def test_htmx_is_served_locally(client: AsyncClient) -> None:
     response = await client.get("/static/js/htmx.min.js")
     assert response.status_code == 200

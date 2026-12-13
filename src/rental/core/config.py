@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     timezone: str = "Europe/Tirane"
     branding_dir: Path = Path("branding")
 
+    # Kontaktet e kompanisë (koka, fundi i faqes, butoni i WhatsApp). Bosh = s'shfaqen.
+    contact_phone: str | None = None  # p.sh. "+355 69 123 4567"
+    contact_whatsapp: str | None = None  # numër ndërkombëtar, p.sh. "355691234567"
+    contact_email: str | None = None
+    contact_address: str | None = None
+    tagline: str = "Makina me qera, pa surpriza në çmim."
+
     # Fotot e ngarkuara (shërbehen te /media). Në Docker: volum i përhershëm.
     media_dir: Path = Path("media")
     max_upload_mb: int = Field(default=10, ge=1, le=50)

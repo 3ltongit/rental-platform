@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ company_name }}: makina me qera{% endblock %}
+{% block content %}
+{% set has_airport = locations | selectattr("kind.value", "equalto", "airport") | list %}
+
+{# ---------------------------------------------------------------- Hero #}
+<section class="hero-home">
+  <div class="hero-text">
+    <h1>Makina me qera, <span class="accent">gati kur ju duhet.</span></h1>
+    <p class="lead">{{ tagline }}</p>
+    {% if car_count %}
+    <ul class="trust">
+      <li><strong>{{ car_count }}</strong> makina</li>
+      {% if min_price %}<li>nga <strong>{{ min_price }} {{ currency }}</strong> në ditë</li>{% endif %}
+      <li>Pagesa në marrje</li>
+    </ul>
+    {% endif %}
+  </div>
+  <form class="hero-search card" action="/makinat" method="get">
+    <p class="hero-search-title">Gjeni makinën tuaj</p>
+    <label>Marrja <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
+    <label>Kthimi <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
+    <button type="submit">Shiko makinat e lira</button>
+    <p class="muted small">Shihni çmimin total para se të rezervoni.</p>
+  </form>
+</section>
+
+{# ---------------------------------------------------------------- Kategoritë #}
+{% if category_cards | length > 1 %}
+<section class="home-section">
+  <div class="section-head"><h2>Zgjidhni llojin e makinës</h2></div>
+  <div class="category-grid">
+    {% for item in category_cards %}
+    <a class="category-tile card" href="/makinat?kategoria={{ item.category.slug }}">
+      <div class="tile-photo">
+        {% if item.cover %}<img src="/media/{{ item.cover.thumb_path }}" alt="" loading="lazy" width="{{ item.cover.width }}" height="{{ item.cover.height }}">
+        {% else %}{% include "partials/car_placeholder.html" %}{% endif %}
+      </div>
+      <div class="tile-body">
+        <strong>{{ item.category.name | tr }}</strong>
+        <span class="muted">{{ item.count }} makina · nga {{ item.from_price }} {{ currency }}/ditë</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------------------------------------------------------------- Makinat #}
+{% if featured %}
+<section class="home-section">
+  <div class="section-head">
+    <h2>Makinat tona</h2>
+    <a href="/makinat">Shiko të gjitha →</a>
+  </div>
+  <div class="car-grid">{% for car in featured %}{% include "partials/car_card.html" %}{% endfor %}</div>
+</section>
+{% endif %}
+
+{# ---------------------------------------------------------------- Pse ne #}
+<section class="home-section">
+  <div class="section-head"><h2>Pse me ne</h2></div>
+  <div class="benefits">
+    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">€</span>
+      <h3>Çmimi total që në fillim</h3><p class="muted">Shihni sa paguani, me shtesat dhe tarifat, para se të rezervoni.</p></div>
+    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">✓</span>
+      <h3>Pagesa në marrje</h3><p class="muted">Rezervoni tani pa kartë; paguani kur merrni makinën.</p></div>
+    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">%</span>
+      <h3>10% zbritje për javë</h3><p class="muted">Për qera 7 ditë e lart, zbritja llogaritet automatikisht.</p></div>
+    {% if has_airport %}
+    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">✈</span>
+      <h3>Marrje në aeroport</h3><p class="muted">Ju presim në mbërritje; makina gati sapo zbrisni.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+{# ---------------------------------------------------------------- Si funksionon #}
+<section class="home-section">
+  <div class="section-head"><h2>Si funksionon</h2></div>
+  <ol class="steps">
+    <li><span class="step-no">1</span><h3>Zgjidhni datat</h3><p class="muted">Shihni menjëherë cilat makina janë të lira.</p></li>
+    <li><span class="step-no">2</span><h3>Rezervoni online</h3><p class="muted">Zgjidhni makinën, shtesat dhe pikën e marrjes.</p></li>
+    <li><span class="step-no">3</span><h3>Ne ju konfirmojmë</h3><p class="muted">Ju kontaktojmë dhe makina ju pret në orën e caktuar.</p></li>
+  </ol>
+</section>
+
+{# ---------------------------------------------------------------- Pikat #}
+{% if locations %}
+<section class="home-section">
+  <div class="section-head"><h2>Ku na gjeni</h2></div>
+  <div class="locations">
+    {% for loc in locations %}
+    <div class="location-card card">
+      <span class="badge badge-confirmed">{{ loc.kind | label }}</span>
+      <strong>{{ loc.name | tr }}</strong>
+      <span class="muted">{{ loc.city }}{% if loc.address %} · {{ loc.address }}{% endif %}</span>
+      {% if loc.google_maps_url %}<a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener">Hape në hartë →</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------------------------------------------------------------- Kontakti #}
+{% if contact.phone or contact.whatsapp %}
+<section class="contact-strip card">
+  <div>
+    <h2>Keni pyetje?</h2>
+    <p class="muted">Na telefononi ose na shkruani; përgjigjemi shpejt.</p>
+  </div>
+  <div class="contact-actions">
+    {% if contact.phone %}<a class="button" href="{{ contact.phone_href }}">☎ {{ contact.phone }}</a>{% endif %}
+    {% if contact.whatsapp %}<a class="button button-whatsapp" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -78,6 +78,16 @@ def create_templates(settings: Settings) -> Jinja2Templates:
     env.globals["company_name"] = settings.company_name
     env.globals["currency"] = settings.currency
     env.globals["default_language"] = settings.default_language
+    env.globals["tagline"] = settings.tagline
+    env.globals["contact"] = {
+        "phone": settings.contact_phone,
+        # tel: pa hapësira; wa.me: vetëm shifra
+        "phone_href": "tel:"
+        + "".join(c for c in settings.contact_phone or "" if c in "+0123456789"),
+        "whatsapp": "".join(c for c in settings.contact_whatsapp or "" if c.isdigit()) or None,
+        "email": settings.contact_email,
+        "address": settings.contact_address,
+    }
 
     def translate(value: Translated | None) -> str:
         # Gjuha e parazgjedhur, përndryshe çfarëdo përkthimi që ekziston.

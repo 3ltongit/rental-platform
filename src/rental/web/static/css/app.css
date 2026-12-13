@@ -60,10 +60,7 @@ a { color: var(--color-primary); text-underline-offset: 3px; }
 
 main { max-width: 1160px; margin: 0 auto; padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 4vw, 2.5rem) 4rem; }
 
-.site-footer {
-  text-align: center; color: var(--color-muted); font-size: .9rem;
-  padding: 2rem 1rem 2.5rem; border-top: 1px solid var(--color-border);
-}
+.site-footer { /* shih më poshtë: Koka dhe fundi */ }
 
 .card {
   background: var(--color-surface);
@@ -117,10 +114,11 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .hero { margin-bottom: 1.75rem; }
 .hero p { margin: 0 0 1.25rem; color: var(--color-muted); font-size: 1.05rem; }
 
-.search { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
-.search label { flex: 1 1 220px; }
-.search button { flex: 0 0 auto; }
-@media (max-width: 600px) { .search button { flex: 1 1 100%; } }
+.search { display: grid; gap: 1rem; }
+.search-dates { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.search-dates label { flex: 1 1 220px; }
+.search-dates button { flex: 0 0 auto; }
+@media (max-width: 600px) { .search-dates button { flex: 1 1 100%; } }
 
 .result-note { margin: 0 0 1rem; color: var(--color-muted); }
 
@@ -294,3 +292,103 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
   .mobile-cta .price { font-size: 1.15rem; }
   body:has(.mobile-cta) main { padding-bottom: 6rem; }
 }
+
+
+/* ------------------------------------------------------------ Koka dhe fundi */
+
+.skip-link { position: absolute; left: -9999px; top: .5rem; z-index: 100; background: var(--color-surface); padding: .5rem 1rem; border-radius: var(--radius-sm); }
+.skip-link:focus { left: .5rem; }
+.site-header nav { display: flex; align-items: center; gap: .25rem; }
+.site-header nav a[aria-current="page"] { color: var(--color-primary); }
+.header-phone { border: 1px solid var(--color-border); white-space: nowrap; }
+@media (max-width: 520px) { .header-phone { font-size: .85rem; padding: .35rem .7rem !important; } }
+
+.site-footer { margin-top: 3rem; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 1.5rem; border-top: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: .95rem; }
+.footer-grid { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; }
+.footer-grid ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
+.footer-grid a { color: var(--color-text); text-decoration: none; }
+.footer-grid a:hover { color: var(--color-primary); }
+.footer-brand { font-weight: 700; font-size: 1.1rem; margin: 0 0 .35rem; }
+.footer-title { font-weight: 600; margin: 0 0 .6rem; }
+.footer-bottom { max-width: 1160px; margin: 2rem auto 0; padding-top: 1rem; border-top: 1px solid var(--color-border); font-size: .85rem; text-align: center; }
+
+.whatsapp-fab {
+  position: fixed; right: 1.1rem; bottom: 1.1rem; z-index: 30; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; background: #25d366; box-shadow: 0 8px 24px rgb(37 211 102 / .35);
+  transition: transform .15s;
+}
+.whatsapp-fab:hover { transform: scale(1.06); }
+/* Në faqen e makinës (celular) shiriti i rezervimit është poshtë: butoni ngrihet. */
+@media (max-width: 900px) { body:has(.mobile-cta) .whatsapp-fab { bottom: 5.5rem; } }
+
+/* ------------------------------------------------------------ Faqja kryesore */
+
+.hero-home { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 2.5rem; align-items: center; padding: clamp(1rem, 4vw, 3rem) 0 1rem; }
+@media (max-width: 860px) { .hero-home { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
+.hero-home h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.2rem); line-height: 1.08; letter-spacing: -.025em; margin-bottom: 1rem; }
+.hero-home .accent { color: var(--color-primary); }
+.hero-home .lead { font-size: 1.15rem; color: var(--color-muted); max-width: 44ch; margin: 0 0 1.5rem; }
+.trust { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.trust li { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 999px; padding: .4rem .9rem; font-size: .92rem; }
+.hero-search { display: grid; gap: .9rem; }
+.hero-search-title { font-weight: 700; font-size: 1.15rem; margin: 0; }
+.hero-search .small { font-size: .85rem; margin: 0; text-align: center; }
+
+.home-section { margin-top: clamp(2.5rem, 6vw, 4rem); }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.1rem; }
+.section-head h2 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem); margin: 0; }
+.section-head a { font-weight: 600; text-decoration: none; white-space: nowrap; }
+
+.category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.category-tile { padding: 0; overflow: hidden; text-decoration: none; color: var(--color-text); box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s; }
+.category-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.tile-photo { aspect-ratio: 16 / 9; background: var(--primary-softer); }
+.tile-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile-body { display: grid; gap: .2rem; padding: .9rem 1.1rem 1.1rem; }
+.tile-body strong { font-size: 1.1rem; }
+.tile-body .muted { font-size: .88rem; }
+
+.benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.benefit { box-shadow: var(--shadow-sm); }
+.benefit h3 { font-size: 1.05rem; margin: .75rem 0 .35rem; }
+.benefit p { margin: 0; font-size: .95rem; }
+.benefit-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--primary-soft); color: var(--color-primary); font-weight: 800; font-size: 1.15rem; }
+
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; counter-reset: none; }
+.steps li { position: relative; padding: 1.25rem 1.25rem 1.25rem 4.2rem; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.steps h3 { font-size: 1.05rem; margin: 0 0 .3rem; }
+.steps p { margin: 0; font-size: .95rem; }
+.step-no { position: absolute; left: 1.2rem; top: 1.2rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: #fff; font-weight: 700; }
+
+.locations { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.location-card { display: grid; gap: .35rem; align-content: start; box-shadow: var(--shadow-sm); }
+.location-card .badge { justify-self: start; }
+.location-card a { text-decoration: none; font-weight: 500; }
+
+.contact-strip { margin-top: clamp(2.5rem, 6vw, 4rem); display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; background: var(--primary-softer); box-shadow: none; border: 1px solid var(--primary-soft); }
+.contact-strip h2 { margin: 0 0 .25rem; }
+.contact-strip p { margin: 0; }
+.contact-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+.button-whatsapp, a.button.button-whatsapp { background: #25d366; box-shadow: 0 4px 14px rgb(37 211 102 / .3); }
+.button-whatsapp:hover, a.button.button-whatsapp:hover { background: #1ebe5a; }
+
+/* ------------------------------------------------------------ Filtrat e listës */
+
+.filter-row { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: end; justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.chip-group { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { cursor: pointer; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: inline-block; padding: .45rem .95rem; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface); font-size: .9rem; font-weight: 500; transition: background .15s, border-color .15s; }
+.chip:hover span { border-color: var(--color-primary); }
+.chip input:checked + span { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.chip input:focus-visible + span { outline: 3px solid var(--primary-ring); outline-offset: 2px; }
+.filter-selects { display: flex; flex-wrap: wrap; gap: .75rem; }
+label.compact { font-size: .8rem; color: var(--color-muted); gap: .25rem; }
+label.compact select { padding: .45rem .6rem; font-size: .9rem; min-width: 9rem; }
+
+/* ------------------------------------------------------------ Kartat */
+
+.card-eyebrow { margin: 0; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--color-primary); }
+.car-placeholder { width: 100%; height: 100%; display: grid; place-items: center; color: var(--color-text); }
+.gallery-empty { display: grid; place-items: center; gap: .5rem; align-content: center; }
+.gallery-empty .car-placeholder { height: auto; }
