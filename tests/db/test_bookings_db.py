@@ -307,3 +307,15 @@ async def test_swap_during_rental_blocks_new_car_only_from_swap_time(api: AsyncC
     )
     # 50% x 60 + 20% x 95
     assert returned["fuel_charge"] == "49.00"
+
+
+async def test_enums_are_stored_as_values_for_sql_constraints(
+    api: AsyncClient, engine: AsyncEngine
+) -> None:
+    # Kufizimi EXCLUDE dhe vlerat default në SQL përdorin "pending", jo "PENDING".
+    car_id = await _car(api)
+    ok(await book(api, car_id, future(0), 1), 201)
+    async with engine.connect() as conn:
+        status, source = (await conn.execute(text("SELECT status, source FROM bookings"))).one()
+        fuel = await conn.scalar(text("SELECT fuel FROM cars"))
+    assert (status, source, fuel) == ("pending", "web", "hybrid")

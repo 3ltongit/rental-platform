@@ -12,7 +12,7 @@ from pydantic import (
 )
 
 from rental.core.database import Translated
-from rental.core.schemas import Money, PatchModel, SortOrder, TranslatedText
+from rental.core.schemas import Money, PatchModel, SortOrder, TranslatedText, to_cents
 from rental.core.storage import media_url
 from rental.modules.fleet.models import Fuel, LocationKind, Transmission
 
@@ -34,7 +34,9 @@ Seats = Annotated[int, Field(ge=1, le=9)]
 Doors = Annotated[int, Field(ge=2, le=6)]
 Luggage = Annotated[int, Field(ge=0, le=20)]
 Features = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=50)]
-DailyPrice = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
+DailyPrice = Annotated[
+    Decimal, Field(gt=0, max_digits=10, decimal_places=2), AfterValidator(to_cents)
+]
 Km = Annotated[int, Field(ge=0)]
 KmLimit = Annotated[int, Field(gt=0)]
 DriverAge = Annotated[int, Field(ge=18, le=99)]

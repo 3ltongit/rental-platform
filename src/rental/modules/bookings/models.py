@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
-    Enum,
     ForeignKey,
     Numeric,
     String,
@@ -16,7 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint, Range
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from rental.core.database import Base, TimestampMixin, Translated
+from rental.core.database import Base, TimestampMixin, Translated, str_enum
 
 if TYPE_CHECKING:
     from rental.modules.customers.models import Customer
@@ -61,7 +60,7 @@ class Extra(Base, TimestampMixin):
     code: Mapped[str] = mapped_column(String(40), unique=True)  # p.sh. "child_seat"
     name: Mapped[Translated]
     description: Mapped[Translated | None]
-    pricing: Mapped[ExtraPricing] = mapped_column(Enum(ExtraPricing, native_enum=False, length=20))
+    pricing: Mapped[ExtraPricing] = mapped_column(str_enum(ExtraPricing))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     # Tavan për një rezervim (p.sh. GPS 5 €/ditë, por jo më shumë se 50 €). Bosh = pa tavan.
     max_total: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
@@ -106,10 +105,10 @@ class Booking(Base, TimestampMixin):
     # gjatë qerasë: atëherë fillon nga koha e ndërrimit. Mbi këtë kontrollohen mbivendosjet.
     car_period: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
     status: Mapped[BookingStatus] = mapped_column(
-        Enum(BookingStatus, native_enum=False, length=20), server_default=BookingStatus.PENDING
+        str_enum(BookingStatus), server_default=BookingStatus.PENDING
     )
     source: Mapped[BookingSource] = mapped_column(
-        Enum(BookingSource, native_enum=False, length=20), server_default=BookingSource.WEB
+        str_enum(BookingSource), server_default=BookingSource.WEB
     )
 
     # ------------------------------------------------ Shoferi (kontrolli i moshës/patentës)
@@ -198,7 +197,7 @@ class BookingExtra(Base):
     booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"))
     extra_id: Mapped[int] = mapped_column(ForeignKey("extras.id"))
     quantity: Mapped[int]
-    pricing: Mapped[ExtraPricing] = mapped_column(Enum(ExtraPricing, native_enum=False, length=20))
+    pricing: Mapped[ExtraPricing] = mapped_column(str_enum(ExtraPricing))
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     max_total: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))  # për rillogaritje
     total: Mapped[Decimal] = mapped_column(Numeric(10, 2))

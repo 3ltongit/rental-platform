@@ -2,10 +2,10 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Numeric, String, Text, text
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from rental.core.database import Base, TimestampMixin, Translated
+from rental.core.database import Base, TimestampMixin, Translated, str_enum
 
 
 class Transmission(StrEnum):
@@ -42,7 +42,7 @@ class Location(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[Translated]  # {"sq": "Aeroporti Rinas", "en": "Tirana Airport"}
     kind: Mapped[LocationKind] = mapped_column(
-        Enum(LocationKind, native_enum=False, length=20), server_default=LocationKind.OFFICE
+        str_enum(LocationKind), server_default=LocationKind.OFFICE
     )
     city: Mapped[str] = mapped_column(String(80))
     address: Mapped[str | None] = mapped_column(String(255))
@@ -122,10 +122,8 @@ class Car(Base, TimestampMixin):
     seats: Mapped[int] = mapped_column(server_default=text("5"))
     doors: Mapped[int] = mapped_column(server_default=text("5"))
     luggage: Mapped[int | None]  # sa valixhe të mëdha nxë
-    transmission: Mapped[Transmission] = mapped_column(
-        Enum(Transmission, native_enum=False, length=20)
-    )
-    fuel: Mapped[Fuel] = mapped_column(Enum(Fuel, native_enum=False, length=20))
+    transmission: Mapped[Transmission] = mapped_column(str_enum(Transmission))
+    fuel: Mapped[Fuel] = mapped_column(str_enum(Fuel))
     # Lista e lirë pajisjesh: ["ac", "bluetooth", "gps"]. Pajisje e re = pa migrim.
     features: Mapped[list[str]] = mapped_column(server_default=text("'[]'::jsonb"))
     description: Mapped[Translated | None]

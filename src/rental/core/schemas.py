@@ -5,8 +5,14 @@ from typing import Annotated, Any, ClassVar
 
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+
+def to_cents(value: Decimal) -> Decimal:
+    """ "45" -> 45.00: shumat dalin njësoj në përgjigje, para dhe pas ruajtjes."""
+    return value.quantize(Decimal("0.01"))
+
+
 # Shuma parash jo negative, me 2 shifra pas presjes.
-Money = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
+Money = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2), AfterValidator(to_cents)]
 SortOrder = Annotated[int, Field(ge=0, le=10_000)]
 
 

@@ -38,6 +38,9 @@ class CarRepository:
     async def save(self, car: Car) -> Car:
         self.session.add(car)
         await self.session.flush()
+        # Një makinë e re s'i ka lidhjet të ngarkuara; leximi i tyre më vonë do të
+        # provonte një query sinkron (MissingGreenlet në async). I ngarkojmë këtu.
+        await self.session.refresh(car, attribute_names=["images", "category", "location"])
         return car
 
 

@@ -2,10 +2,11 @@
 
 from collections.abc import AsyncIterator
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Any, ClassVar
 
 from fastapi import Depends, Request
-from sqlalchemy import DateTime, MetaData, func
+from sqlalchemy import DateTime, Enum, MetaData, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -37,6 +38,21 @@ class Base(DeclarativeBase):
         list[str]: JSONB,
         datetime: DateTime(timezone=True),  # gjithmonë me zonë kohore
     }
+
+
+def str_enum(enum_cls: type[StrEnum]) -> Enum:
+    """Kolonë VARCHAR për një StrEnum që ruan VLERËN ("pending"), jo emrin ("PENDING").
+
+    SQLAlchemy si parazgjedhje ruan emrin; atëherë kufizimet në SQL (p.sh.
+    `status IN ('pending', ...)`) dhe vlerat default nuk do të përputheshin kurrë.
+    """
+    return Enum(
+        enum_cls,
+        native_enum=False,
+        length=20,
+        values_callable=lambda members: [m.value for m in members],
+        validate_strings=True,
+    )
 
 
 class TimestampMixin:
