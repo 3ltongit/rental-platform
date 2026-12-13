@@ -59,6 +59,9 @@ LABELS = {
     "car_changed": "Makina u ndryshua",
     "car_swapped": "Makina u ndërrua gjatë qerasë",
     "notes_updated": "Shënimet u përditësuan",
+    "claimed": "U mor në menaxhim",
+    "released": "U lirua",
+    "assigned": "U caktua",
 }
 
 

@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
+from rental.core.exceptions import ForbiddenError
 from rental.modules.staff.deps import StaffServiceDep
 from rental.modules.staff.models import Staff
 
@@ -94,11 +95,25 @@ async def current_staff(request: Request, service: StaffServiceDep) -> Staff:
             raise CsrfError
     # Për shabllonet: të dhëna të thjeshta, jo objekti i databazës. Pas një rollback-u
     # (veprim i dështuar) objekti skadon dhe leximi i tij në shabllon do të dështonte.
-    request.state.staff_view = {"id": staff.id, "full_name": staff.full_name}
+    request.state.staff_view = {
+        "id": staff.id,
+        "full_name": staff.full_name,
+        "is_superuser": staff.is_superuser,
+    }
     return staff
 
 
 CurrentStaff = Annotated[Staff, Depends(current_staff)]
+
+
+async def require_superuser(staff: CurrentStaff) -> Staff:
+    """Faqet e stafit dhe të flotës: vetëm superuseri."""
+    if not staff.is_superuser:
+        raise ForbiddenError("Kjo faqe është vetëm për superuserin.")
+    return staff
+
+
+SuperUser = Annotated[Staff, Depends(require_superuser)]
 
 
 def safe_next(url: str | None) -> str:

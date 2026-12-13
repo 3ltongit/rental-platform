@@ -75,6 +75,10 @@ class BookingRepository:
             query = query.where(Booking.status.in_(filters.status))
         if filters.car_id is not None:
             query = query.where(Booking.car_id == filters.car_id)
+        if filters.assigned_staff_id is not None:
+            query = query.where(Booking.assigned_staff_id == filters.assigned_staff_id)
+        if filters.unassigned:
+            query = query.where(Booking.assigned_staff_id.is_(None))
         if filters.customer_id is not None:
             query = query.where(Booking.customer_id == filters.customer_id)
         if filters.from_ or filters.to:
@@ -128,6 +132,21 @@ class BookingRepository:
                 ],
             )
         return len(expired)
+
+    async def claim(self, booking_id: int, staff_id: int, now: datetime) -> tuple[bool, Booking]:
+        """Merr rezervimin vetëm nëse është pa përgjegjës - një UPDATE atomik në databazë."""
+        result = await self.session.scalars(
+            update(Booking)
+            .where(Booking.id == booking_id, Booking.assigned_staff_id.is_(None))
+            .values(assigned_staff_id=staff_id, assigned_at=now)
+            .returning(Booking.id)
+            .execution_options(synchronize_session=False)
+        )
+        claimed = result.first() is not None
+        # Gjendja e freskët nga databaza (objekti në sesion mund të jetë i vjetër).
+        booking = await self.session.get(Booking, booking_id, populate_existing=True)
+        assert booking is not None  # noqa: S101 - u ngarkua para thirrjes
+        return claimed, booking
 
     async def save(self, booking: Booking) -> Booking:
         try:

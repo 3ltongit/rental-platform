@@ -1,0 +1,9 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ "Pa leje" if code == 403 else "Gabim" }}{% endblock %}
+{% block content %}
+<div class="card panel empty">
+  <h1>{{ "Pa leje" if code == 403 else ("Nuk u gjet" if code == 404 else "Gabim") }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="button" href="/admin">Kthehu te paneli</a>
+</div>
+{% endblock %}

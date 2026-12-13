@@ -19,11 +19,14 @@
     <nav>
       <a href="/admin" {% if request.url.path == "/admin" %}aria-current="page"{% endif %}>Sot</a>
       <a href="/admin/rezervimet" {% if request.url.path.startswith("/admin/rezervimet") %}aria-current="page"{% endif %}>Rezervimet</a>
+      {% if staff.is_superuser %}
       <a href="/admin/flota" {% if request.url.path.startswith(("/admin/flota", "/admin/shtesat")) %}aria-current="page"{% endif %}>Flota</a>
+      <a href="/admin/stafi" {% if request.url.path.startswith("/admin/stafi") %}aria-current="page"{% endif %}>Stafi</a>
+      {% endif %}
     </nav>
     <form method="post" action="/admin/dalja" class="logout">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
-      <span class="muted">{{ staff.full_name }}</span>
+      <a class="me" href="/admin/llogaria">{{ staff.full_name }}{% if staff.is_superuser %} <small>superuser</small>{% endif %}</a>
       <button type="submit" class="button-ghost">Dil</button>
     </form>
   </header>

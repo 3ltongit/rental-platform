@@ -163,15 +163,30 @@ def jpeg_with_gps(width: int = 2400, height: int = 1600) -> bytes:
 PASSWORD = "fjalekalim-i-forte-123"
 
 
-async def _staff(app: FastAPI, email: str = "besa@kompania.al", name: str = "Besa Kola") -> int:
+async def _staff(
+    app: FastAPI,
+    email: str = "besa@kompania.al",
+    name: str = "Besa Kola",
+    *,
+    superuser: bool = True,
+) -> int:
     async with app.state.sessionmaker() as session, session.begin():
-        staff = await StaffService(StaffRepository(session)).create(email, name, PASSWORD)
+        service = StaffService(StaffRepository(session))
+        staff = await service.create(email, name, PASSWORD, is_superuser=superuser)
         return staff.id
+
+
+async def login(app: FastAPI, email: str) -> AsyncClient:
+    """Klient i ri shfletuesi, i loguar me këtë email (mbyllet nga thirrësi)."""
+    client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    response = await client.post("/admin/hyrja", data={"email": email, "password": PASSWORD})
+    assert response.status_code == 303, response.text
+    return client
 
 
 @pytest.fixture
 async def panel(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    """Klient i shfletuesit (pa çelës API), i loguar si punonjës."""
+    """Klient i shfletuesit (pa çelës API), i loguar si superuser."""
     await _staff(app)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post(

@@ -13,6 +13,7 @@
   <td>{{ b.car.brand }} {{ b.car.model }}<br><small>{{ b.car.plate }}</small></td>
   <td>{{ (b.pickup_at if show == "pickup" else b.return_at) | local }}</td>
   <td>{{ status_badge(b.status) }}</td>
+  <td>{% if b.assigned_staff %}{{ b.assigned_staff.full_name }}{% else %}<span class="muted">—</span>{% endif %}</td>
 </tr>
 {% endfor %}
 {% endmacro %}

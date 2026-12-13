@@ -21,6 +21,7 @@ from rental.core.database import Base, TimestampMixin, Translated, str_enum
 if TYPE_CHECKING:
     from rental.modules.customers.models import Customer
     from rental.modules.fleet.models import Car
+    from rental.modules.staff.models import Staff
 
 
 class BookingStatus(StrEnum):
@@ -157,7 +158,14 @@ class Booking(Base, TimestampMixin):
     cancelled_at: Mapped[datetime | None]
     cancellation_reason: Mapped[str | None] = mapped_column(String(255))
 
+    # Punonjësi që e ka marrë në menaxhim; të tjerët s'veprojnë mbi të (përveç superuserit).
+    assigned_staff_id: Mapped[int | None] = mapped_column(
+        ForeignKey("staff.id", ondelete="SET NULL"), index=True
+    )
+    assigned_at: Mapped[datetime | None]
+
     car: Mapped["Car"] = relationship(lazy="selectin")
+    assigned_staff: Mapped["Staff | None"] = relationship(lazy="selectin")
     customer: Mapped["Customer"] = relationship(lazy="selectin")
     extras: Mapped[list["BookingExtra"]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", back_populates="booking"

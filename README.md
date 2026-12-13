@@ -18,13 +18,21 @@ uv run uvicorn --factory rental.main:create_app --reload
 
 ## Paneli i adminit
 
-`/admin`, me llogari për çdo punonjës. S'ka regjistrim publik: llogaritë krijohen nga terminali
-(fjalëkalimi kërkohet pa u shfaqur, të paktën 10 shenja):
+`/admin`, me llogari për çdo punonjës. Dy role:
+
+- **Superuser:** bën gjithçka: krijon dhe menaxhon stafin (faqja "Stafi"), flotën dhe çdo rezervim.
+- **Përdorues:** sheh të gjitha rezervimet, por vepron vetëm mbi ato që ka marrë në menaxhim
+  ("Merre në menaxhim"). Një rezervim i marrë s'mund ta marrë dot dikush tjetër; superuseri
+  mund ta caktojë te kushdo.
+
+Superuseri i parë krijohet nga terminali (fjalëkalimi kërkohet pa u shfaqur, të paktën 10 shenja);
+të tjerët i krijon ai nga paneli:
 
 ```bash
-uv run python -m rental.cli create-staff arta@kompania.al "Arta Hoxha"
-uv run python -m rental.cli set-password arta@kompania.al   # mbyll edhe sesionet e tjera
-# Te klienti: docker compose exec app python -m rental.cli create-staff ...
+uv run python -m rental.cli create-staff pronari@kompania.al "Pronari" --superuser
+uv run python -m rental.cli make-superuser arta@kompania.al   # ngre një llogari ekzistuese
+uv run python -m rental.cli set-password arta@kompania.al     # mbyll edhe sesionet e tjera
+# Te klienti: docker compose exec app python -m rental.cli create-staff ... --superuser
 ```
 
 Çdo veprim mbi një rezervim (nga paneli, API-ja ose sistemi) ruhet në historinë e tij me emrin
@@ -62,7 +70,7 @@ uv run alembic upgrade head
 3. Krijo `branding/static/` me `logo.svg` dhe `theme.css`
    (opsionale: `branding/templates/` për faqe të personalizuara).
 4. `docker compose up -d`
-5. Llogaria e parë e stafit: `docker compose exec app python -m rental.cli create-staff <email> "<emri>"`
+5. Superuseri i parë: `docker compose exec app python -m rental.cli create-staff <email> "<emri>" --superuser`
 
 Përditësimi: ndrysho `RENTAL_IMAGE` te versioni i ri, pastaj
 `docker compose pull && docker compose up -d`.

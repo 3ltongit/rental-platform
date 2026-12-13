@@ -22,7 +22,7 @@ from typing import Protocol
 
 from sqlalchemy.dialects.postgresql import Range
 
-from rental.core.exceptions import ConflictError, DomainError, NotFoundError
+from rental.core.exceptions import ConflictError, DomainError, ForbiddenError, NotFoundError
 from rental.modules.bookings.models import Booking, BookingCarSwap, BookingEvent, BookingStatus
 from rental.modules.bookings.pricing import (
     calculate_price,
@@ -42,6 +42,7 @@ from rental.modules.bookings.schemas import (
 )
 from rental.modules.bookings.service import check_driver
 from rental.modules.fleet.service import FleetService
+from rental.modules.staff.models import Staff
 
 S = BookingStatus
 
@@ -117,15 +118,40 @@ class BookingAdminRepositoryProtocol(Protocol):
         self, car_id: int, start: datetime, end: datetime, *, exclude_id: int | None = None
     ) -> bool: ...
     async def expire_pending(self, created_before: datetime, now: datetime, reason: str) -> int: ...
+    async def claim(
+        self, booking_id: int, staff_id: int, now: datetime
+    ) -> tuple[bool, Booking]: ...
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Kush po vepron. API-ja dhe sistemi (staff_id=None) s'kufizohen."""
+
+    name: str
+    staff_id: int | None = None
+    is_superuser: bool = False
+
+    @property
+    def unrestricted(self) -> bool:
+        return self.staff_id is None or self.is_superuser
+
+
+API_ACTOR = Actor("API")
+# Rezervimet që mund të merren në menaxhim (të mbyllurat s'kanë më çfarë të menaxhohet).
+CLAIMABLE = frozenset({S.PENDING, S.CONFIRMED, S.ACTIVE})
 
 
 class BookingAdminService:
     def __init__(
-        self, repo: BookingAdminRepositoryProtocol, fleet: FleetService, *, actor: str = "API"
+        self,
+        repo: BookingAdminRepositoryProtocol,
+        fleet: FleetService,
+        *,
+        actor: Actor = API_ACTOR,
     ) -> None:
         self.repo = repo
         self.fleet = fleet
-        self.actor = actor  # kush po vepron: emri i punonjësit, "API", "Sistemi"
+        self.actor = actor
 
     async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
         return await self.repo.list(filters)
@@ -357,7 +383,7 @@ class BookingAdminService:
         booking.events.append(
             BookingEvent(
                 action=action,
-                actor=self.actor,
+                actor=self.actor.name,
                 details=details,
                 # Vendoset këtu (jo vetëm nga databaza) që të lexohet menjëherë pas ruajtjes.
                 created_at=datetime.now(UTC),
@@ -375,12 +401,71 @@ class BookingAdminService:
 
     async def update_notes(self, booking_id: int, internal_notes: str | None) -> Booking:
         booking = await self.get(booking_id)
+        self._check_manager(booking)
         booking.internal_notes = internal_notes
         self._record(booking, "notes_updated")
         return await self.repo.save(booking)
 
+    # ------------------------------------------------ Përgjegjësi i rezervimit
+
+    def can_manage(self, booking: Booking) -> bool:
+        return self.actor.unrestricted or booking.assigned_staff_id == self.actor.staff_id
+
+    def _check_manager(self, booking: Booking) -> None:
+        if self.can_manage(booking):
+            return
+        if booking.assigned_staff_id is None:
+            raise ForbiddenError("Merreni fillimisht rezervimin në menaxhim.")
+        owner = booking.assigned_staff.full_name if booking.assigned_staff else "një kolegu"
+        raise ForbiddenError(f"Ky rezervim menaxhohet nga {owner}.")
+
+    async def claim(self, booking_id: int, *, now: datetime) -> Booking:
+        """Punonjësi e merr në menaxhim. Vetëm njëri ia del, edhe kur klikojnë njëkohësisht."""
+        if self.actor.staff_id is None:
+            raise DomainError("Vetëm një punonjës mund ta marrë rezervimin në menaxhim.")
+        booking = await self.get(booking_id)
+        if booking.status not in CLAIMABLE:
+            raise ConflictError("Rezervimi është mbyllur; s'ka çfarë të menaxhohet.")
+        claimed, booking = await self.repo.claim(booking_id, self.actor.staff_id, now)
+        if not claimed:
+            if booking.assigned_staff_id == self.actor.staff_id:
+                return booking  # e kishte tashmë
+            owner = booking.assigned_staff.full_name if booking.assigned_staff else "një kolegu"
+            raise ConflictError(f"Rezervimi u mor ndërkohë nga {owner}.")
+        self._record(booking, "claimed")
+        return await self.repo.save(booking)
+
+    async def release(self, booking_id: int) -> Booking:
+        """Përgjegjësi e liron (ose superuseri), që ta marrë dikush tjetër."""
+        booking = await self.get(booking_id)
+        if booking.assigned_staff_id is None:
+            return booking
+        self._check_manager(booking)
+        previous = booking.assigned_staff.full_name if booking.assigned_staff else None
+        booking.assigned_staff_id, booking.assigned_staff, booking.assigned_at = None, None, None
+        self._record(booking, "released", previous)
+        return await self.repo.save(booking)
+
+    async def assign(self, booking_id: int, staff: Staff, *, now: datetime) -> Booking:
+        """Vetëm superuseri: ia cakton rezervimin një punonjësi (edhe nëse e ka dikush tjetër)."""
+        if not self.actor.unrestricted:
+            raise ForbiddenError("Vetëm superuseri mund t'ia caktojë rezervimin dikujt tjetër.")
+        if not staff.is_active:
+            raise DomainError("Llogaria e këtij punonjësi është e çaktivizuar.")
+        booking = await self.get(booking_id)
+        if booking.status not in CLAIMABLE:
+            raise ConflictError("Rezervimi është mbyllur; s'ka çfarë të menaxhohet.")
+        booking.assigned_staff_id, booking.assigned_staff, booking.assigned_at = (
+            staff.id,
+            staff,
+            now,
+        )
+        self._record(booking, "assigned", staff.full_name)
+        return await self.repo.save(booking)
+
     async def _get_for(self, action: str, booking_id: int) -> Booking:
         booking = await self.get(booking_id)
+        self._check_manager(booking)
         if booking.status not in ALLOWED_FROM[action]:
             raise ConflictError(
                 f"Veprimi nuk lejohet për një rezervim me status '{booking.status}'."

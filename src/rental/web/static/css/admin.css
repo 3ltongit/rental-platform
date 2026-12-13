@@ -119,3 +119,17 @@ details.action.danger > summary { color: #a33532; }
 .photo-actions button { padding: .3rem .7rem; font-size: .82rem; }
 .upload { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
 .upload label { flex: 1 1 260px; }
+
+/* Përgjegjësi i rezervimit */
+.owner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.owner > div:first-child { display: flex; flex-direction: column; gap: .1rem; }
+.owner-mine { border: 1px solid var(--primary-soft); background: var(--primary-softer); }
+.owner-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.owner-actions .assign { display: flex; gap: .5rem; }
+.owner-actions select { width: auto; }
+.alert-info { background: #eef4fd; color: #234a85; border: 1px solid #d6e3f7; }
+.admin-header .me { color: var(--color-text); text-decoration: none; font-weight: 500; }
+.admin-header .me small { color: var(--color-primary); font-weight: 600; }
+.narrow-form { max-width: 520px; display: grid; gap: .9rem; }
+.narrow-form h2 { margin: 0; }
+.page-head h1 small, h1 small { font-weight: 400; }

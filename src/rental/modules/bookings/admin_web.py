@@ -22,7 +22,7 @@ from rental.core.database import SessionDep
 from rental.core.exceptions import DomainError
 from rental.core.forms import FormField
 from rental.core.templates import LABELS
-from rental.modules.bookings.admin import ALLOWED_FROM, BookingAdminService
+from rental.modules.bookings.admin import ALLOWED_FROM, CLAIMABLE, Actor, BookingAdminService
 from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
 from rental.modules.bookings.models import Booking, BookingStatus, ExtraPricing
 from rental.modules.bookings.repository import BookingRepository
@@ -39,7 +39,8 @@ from rental.modules.bookings.schemas import (
 )
 from rental.modules.fleet.alerts import car_alerts
 from rental.modules.fleet.deps import FleetServiceDep
-from rental.modules.staff.auth import CurrentStaff, current_staff
+from rental.modules.staff.auth import CurrentStaff, current_staff, require_superuser
+from rental.modules.staff.deps import StaffServiceDep
 from rental.modules.staff.panel import register_crud
 from rental.modules.staff.web import render_admin
 
@@ -57,7 +58,8 @@ PAGE_SIZE = 25
 def get_panel_service(
     staff: CurrentStaff, session: SessionDep, fleet: FleetServiceDep
 ) -> BookingAdminService:
-    return BookingAdminService(BookingRepository(session), fleet, actor=staff.full_name)
+    actor = Actor(staff.full_name, staff_id=staff.id, is_superuser=staff.is_superuser)
+    return BookingAdminService(BookingRepository(session), fleet, actor=actor)
 
 
 PanelServiceDep = Annotated[BookingAdminService, Depends(get_panel_service)]
@@ -96,6 +98,10 @@ async def dashboard(request: Request, service: PanelServiceDep) -> HTMLResponse:
 
     context = {
         "today": today,
+        # Të miat: rezervimet e hapura që punonjësi ka marrë në menaxhim.
+        "mine": await section(
+            status=[S.PENDING, S.CONFIRMED, S.ACTIVE], assigned_staff_id=service.actor.staff_id
+        ),
         "pickups": await section(
             status=[S.PENDING, S.CONFIRMED], pickup_from=today, pickup_to=tomorrow
         ),
@@ -123,6 +129,7 @@ async def bookings_list(
     nga: str = "",
     deri: str = "",
     faqja: int = 1,
+    pergjegjesi: str = "",
 ) -> HTMLResponse:
     tz = _tz(request)
     raw_status = request.query_params.get("status", "")  # "status" zë emrin e modulit fastapi
@@ -137,6 +144,11 @@ async def bookings_list(
             "from": start,
             "to": end,
             "order": "pickup_desc",
+            # "une" = të miat, "pa" = pa përgjegjës, numër = një punonjës i caktuar
+            "assigned_staff_id": service.actor.staff_id
+            if pergjegjesi == "une"
+            else (int(pergjegjesi) if pergjegjesi.isdigit() else None),
+            "unassigned": pergjegjesi == "pa",
             "limit": PAGE_SIZE,
             "offset": (page - 1) * PAGE_SIZE,
         }
@@ -147,7 +159,13 @@ async def bookings_list(
         "total": total,
         "page": page,
         "pages": max(1, -(-total // PAGE_SIZE)),
-        "filters": {"q": q, "status": raw_status, "nga": nga, "deri": deri},
+        "filters": {
+            "q": q,
+            "status": raw_status,
+            "nga": nga,
+            "deri": deri,
+            "pergjegjesi": pergjegjesi,
+        },
         "statuses": list(S),
     }
     is_htmx = request.headers.get("HX-Request") == "true"
@@ -159,7 +177,11 @@ async def bookings_list(
 
 
 async def _detail_context(
-    request: Request, booking: Booking, booking_service: BookingServiceDep
+    request: Request,
+    booking: Booking,
+    booking_service: BookingServiceDep,
+    service: BookingAdminService,
+    staff_service: StaffServiceDep,
 ) -> dict[str, Any]:
     tz = _tz(request)
     now = datetime.now(UTC)
@@ -174,9 +196,21 @@ async def _detail_context(
                 for c in await booking_service.fleet.list_cars()
                 if c.id in free and c.id != booking.car_id
             ]
+    can_manage = service.can_manage(booking)
     return {
         "booking": booking,
-        "can": {action: booking.status in allowed for action, allowed in ALLOWED_FROM.items()},
+        "can_manage": can_manage,
+        "can_claim": booking.status in CLAIMABLE and booking.assigned_staff_id is None,
+        "is_superuser": service.actor.is_superuser,
+        # Superuseri ia cakton rezervimin kujtdo nga stafi aktiv.
+        "team": [m for m in await staff_service.list_all() if m.is_active]
+        if service.actor.is_superuser and booking.status in CLAIMABLE
+        else [],
+        # Veprimet shfaqen vetëm kur statusi i lejon DHE punonjësi është përgjegjës.
+        "can": {
+            action: can_manage and booking.status in allowed
+            for action, allowed in ALLOWED_FROM.items()
+        },
         "candidates": candidates,
         "pickup_input": _local_input(booking.pickup_at, tz),
         "return_input": _local_input(booking.return_at, tz),
@@ -190,9 +224,10 @@ async def booking_detail(
     booking_id: int,
     service: PanelServiceDep,
     booking_service: BookingServiceDep,
+    staff_service: StaffServiceDep,
 ) -> HTMLResponse:
     booking = await service.get(booking_id)
-    context = await _detail_context(request, booking, booking_service)
+    context = await _detail_context(request, booking, booking_service, service, staff_service)
     return render_admin(request, "admin/booking_detail.html", context)
 
 
@@ -212,6 +247,14 @@ def _handover(form: dict[str, str], tz: ZoneInfo) -> dict[str, Any]:
 
 
 ACTIONS: dict[str, tuple[Action, str]] = {
+    "merr": (
+        lambda s, i, f, tz, now: s.claim(i, now=now),
+        "Rezervimi është tani në menaxhimin tuaj.",
+    ),
+    "liro": (
+        lambda s, i, f, tz, now: s.release(i),
+        "Rezervimi u lirua; mund ta marrë kushdo.",
+    ),
     "konfirmo": (
         lambda s, i, f, tz, now: s.confirm(i),
         "Rezervimi u konfirmua.",
@@ -318,16 +361,22 @@ async def booking_action(
     action: str,
     service: PanelServiceDep,
     booking_service: BookingServiceDep,
+    staff_service: StaffServiceDep,
     session: SessionDep,
 ) -> HTMLResponse:
-    if action not in ACTIONS:
+    if action not in ACTIONS and action != "cakto":
         return HTMLResponse("Veprim i panjohur.", status_code=status.HTTP_404_NOT_FOUND)
-    handler, success = ACTIONS[action]
     form = {k: str(v) for k, v in (await request.form()).items() if isinstance(v, str)}
     message: dict[str, str]
     code = status.HTTP_200_OK
     try:
-        await handler(service, booking_id, form, _tz(request), datetime.now(UTC))
+        if action == "cakto":  # vetëm superuseri: ia jep rezervimin një punonjësi
+            member = await staff_service.get(int(form.get("staff_id") or 0))
+            await service.assign(booking_id, member, now=datetime.now(UTC))
+            success = f"Rezervimi iu caktua {member.full_name}."
+        else:
+            handler, success = ACTIONS[action]
+            await handler(service, booking_id, form, _tz(request), datetime.now(UTC))
         message = {"kind": "success", "text": success}
     except (ValidationError, DomainError) as exc:
         # Asgjë nga veprimi i dështuar s'duhet ruajtur (sesioni bën commit në fund).
@@ -338,7 +387,8 @@ async def booking_action(
             message, code = {"kind": "error", "text": exc.message}, exc.status_code
 
     booking = await service.get(booking_id)
-    context = await _detail_context(request, booking, booking_service) | {"message": message}
+    context = await _detail_context(request, booking, booking_service, service, staff_service)
+    context["message"] = message
     return render_admin(request, "admin/_booking_detail.html", context, status_code=code)
 
 
@@ -374,4 +424,5 @@ register_crud(
     update_schema=ExtraUpdate,
     service_dep=ExtraServiceDep,
     title_of=lambda e: f"Shtesa: {e.name.get('sq') or next(iter(e.name.values()))}",
+    dependencies=[Depends(require_superuser)],  # katalogu: vetëm superuseri
 )

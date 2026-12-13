@@ -29,7 +29,7 @@ from rental.modules.fleet.schemas import (
     LocationCreate,
     LocationUpdate,
 )
-from rental.modules.staff.auth import current_staff
+from rental.modules.staff.auth import require_superuser
 from rental.modules.staff.panel import form_page, register_crud, save_form
 from rental.modules.staff.web import render_admin
 
@@ -37,7 +37,7 @@ router = APIRouter(
     prefix="/admin/flota",
     tags=["admin-web"],
     include_in_schema=False,
-    dependencies=[Depends(current_staff)],
+    dependencies=[Depends(require_superuser)],  # flota: vetëm superuseri
 )
 
 

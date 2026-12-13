@@ -1,0 +1,21 @@
+{% extends "admin/base.html" %}
+{% block title %}Stafi{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Stafi</h1><a class="button" href="/admin/stafi/e-re">+ Shto përdorues</a></div>
+{% if request.query_params.get("ruajtur") %}<div class="alert alert-success" role="status">Llogaria u krijua.</div>{% endif %}
+<div class="card panel">
+  <table class="table">
+    <thead><tr><th>Emri</th><th>Email</th><th>Roli</th><th>Hyrja e fundit</th></tr></thead>
+    <tbody>{% for m in members %}
+    <tr class="{{ 'inactive' if not m.is_active }}">
+      <td><a href="/admin/stafi/{{ m.id }}"><strong>{{ m.full_name }}</strong></a>
+        {% if m.id == staff.id %}<span class="badge badge-confirmed">ju</span>{% endif %}
+        {% if not m.is_active %}<span class="badge badge-completed">Joaktiv</span>{% endif %}</td>
+      <td>{{ m.email }}</td>
+      <td>{{ "Superuser" if m.is_superuser else "Përdorues" }}</td>
+      <td>{{ m.last_login_at | local if m.last_login_at else "—" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</div>
+<p class="muted small">Superuseri menaxhon stafin, flotën dhe çdo rezervim. Përdoruesit e zakonshëm punojnë vetëm me rezervimet që marrin në menaxhim.</p>
+{% endblock %}

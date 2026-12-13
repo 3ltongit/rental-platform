@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ member.full_name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="/admin/stafi">← Stafi</a>
+<h1>{{ member.full_name }} <small>{{ member.email }}</small></h1>
+{% if request.query_params.get("ruajtur") %}<div class="alert alert-success" role="status">Ndryshimet u ruajtën.</div>{% endif %}
+{% if request.query_params.get("fjalekalimi") %}<div class="alert alert-success" role="status">Fjalëkalimi u ndryshua; sesionet e tij u mbyllën.</div>{% endif %}
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" class="card panel narrow-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <h2>Llogaria</h2>
+  <label>Emri dhe mbiemri <input name="full_name" value="{{ member.full_name }}" required minlength="2"></label>
+  <label class="check"><input type="checkbox" name="is_superuser" {% if member.is_superuser %}checked{% endif %} {% if is_me %}disabled{% endif %}> Superuser</label>
+  <label class="check"><input type="checkbox" name="is_active" {% if member.is_active %}checked{% endif %} {% if is_me %}disabled{% endif %}> Aktiv (mund të hyjë në panel)</label>
+  {% if is_me %}
+  {# Kutitë e çaktivizuara s'dërgohen: i ruajmë vlerat aktuale. #}
+  <input type="hidden" name="is_superuser" value="on"><input type="hidden" name="is_active" value="on">
+  <p class="muted small">Nuk mund ta çaktivizoni apo t'ia hiqni vetes rolin e superuserit.</p>
+  {% endif %}
+  <button type="submit">Ruaj</button>
+</form>
+
+{% if not is_me %}
+<form method="post" action="/admin/stafi/{{ member.id }}/fjalekalimi" class="card panel narrow-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <h2>Fjalëkalim i ri</h2>
+  {% if password_error %}<div class="alert alert-error" role="alert">{{ password_error }}</div>{% endif %}
+  <label>Fjalëkalimi <small class="help">të paktën 10 shenja; mbyll sesionet e tij aktuale</small>
+    <input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
+  <button type="submit" class="button-ghost">Vendos fjalëkalimin</button>
+</form>
+{% endif %}
+{% endblock %}

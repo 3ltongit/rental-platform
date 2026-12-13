@@ -7,8 +7,8 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.dialects.postgresql import Range
 
-from rental.core.exceptions import ConflictError, DomainError, NotFoundError
-from rental.modules.bookings.admin import BookingAdminService
+from rental.core.exceptions import ConflictError, DomainError, ForbiddenError, NotFoundError
+from rental.modules.bookings.admin import Actor, BookingAdminService
 from rental.modules.bookings.models import Booking, BookingExtra, BookingStatus, ExtraPricing
 from rental.modules.bookings.pricing import extra_km_charge
 from rental.modules.bookings.schemas import (
@@ -21,6 +21,7 @@ from rental.modules.bookings.schemas import (
 )
 from rental.modules.fleet.models import Car, CarCategory, Fuel, Transmission
 from rental.modules.fleet.service import FleetService
+from rental.modules.staff.models import Staff
 from tests.unit.fakes import FakeCarRepository
 
 NOW = datetime(2027, 6, 2, 10, 0, tzinfo=UTC)
@@ -688,7 +689,7 @@ async def test_reschedule_after_swap_keeps_new_car_period_start() -> None:
 
 async def test_every_admin_action_is_recorded_with_actor() -> None:
     service, booking, _ = _setup(S.PENDING)
-    service.actor = "Besa (stafi)"
+    service.actor = Actor("Besa (stafi)")
     await service.confirm(1)
     await service.pick_up(1, _handover(50_000), now=NOW)
     await service.return_car(1, _return(50_100, 100), now=DUE)
@@ -700,3 +701,89 @@ async def test_every_admin_action_is_recorded_with_actor() -> None:
         ("notes_updated", "Besa (stafi)"),
     ]
     assert all(e.created_at is not None for e in booking.events)
+
+
+# ---------------------------------------------------------------- Përgjegjësi i rezervimit
+
+BESA = Actor("Besa", staff_id=10)
+DRITA = Actor("Drita", staff_id=20)
+BOSS = Actor("Pronari", staff_id=1, is_superuser=True)
+
+
+def _assign_fake_claim(service: BookingAdminService) -> None:
+    """Imiton UPDATE-in atomik të repository-t: merret vetëm nëse s'ka përgjegjës."""
+
+    async def claim(booking_id: int, staff_id: int, now: datetime) -> tuple[bool, Booking]:
+        booking = service.repo.bookings[booking_id]  # type: ignore[attr-defined]
+        if booking.assigned_staff_id is not None:
+            return False, booking
+        booking.assigned_staff_id, booking.assigned_at = staff_id, now
+        return True, booking
+
+    service.repo.claim = claim  # type: ignore[attr-defined]
+
+
+def _as(actor: Actor, status: BookingStatus = S.PENDING) -> tuple[BookingAdminService, Booking]:
+    service, booking, _ = _setup(status)
+    service.actor = actor
+    _assign_fake_claim(service)
+    return service, booking
+
+
+async def test_staff_must_claim_before_acting() -> None:
+    service, booking = _as(BESA)
+    with pytest.raises(ForbiddenError, match="Merreni fillimisht"):
+        await service.confirm(1)
+    await service.claim(1, now=NOW)
+    await service.confirm(1)
+    assert (booking.status, booking.assigned_staff_id) == (S.CONFIRMED, 10)
+    assert [e.action for e in booking.events] == ["claimed", "confirmed"]
+
+
+async def test_colleague_cannot_act_or_claim_taken_booking() -> None:
+    service, booking = _as(BESA)
+    await service.claim(1, now=NOW)
+    service.actor = DRITA
+    with pytest.raises(ForbiddenError, match="menaxhohet nga"):
+        await service.confirm(1)
+    with pytest.raises(ForbiddenError):
+        await service.update_notes(1, "x")
+    with pytest.raises(ForbiddenError):
+        await service.release(1)
+    with pytest.raises(ConflictError, match="u mor ndërkohë"):
+        await service.claim(1, now=NOW)
+    assert booking.assigned_staff_id == 10
+
+
+async def test_owner_can_release_and_then_anyone_can_claim() -> None:
+    service, booking = _as(BESA)
+    await service.claim(1, now=NOW)
+    await service.release(1)
+    assert booking.assigned_staff_id is None
+    service.actor = DRITA
+    await service.claim(1, now=NOW)
+    assert booking.assigned_staff_id == 20
+
+
+async def test_superuser_acts_on_anything_and_reassigns() -> None:
+    service, booking = _as(BESA)
+    await service.claim(1, now=NOW)
+    service.actor = BOSS
+    await service.confirm(1)  # pa e marrë
+    drita = Staff(id=20, full_name="Drita", is_active=True)
+    await service.assign(1, drita, now=NOW)
+    assert booking.assigned_staff_id == 20
+    assert booking.events[-1].action == "assigned"
+
+
+async def test_only_superuser_can_assign() -> None:
+    service, _ = _as(BESA)
+    with pytest.raises(ForbiddenError):
+        await service.assign(1, Staff(id=20, full_name="Drita", is_active=True), now=NOW)
+
+
+@pytest.mark.parametrize("status", [S.COMPLETED, S.CANCELLED])
+async def test_closed_bookings_cannot_be_claimed(status: BookingStatus) -> None:
+    service, _ = _as(BESA, status)
+    with pytest.raises(ConflictError):
+        await service.claim(1, now=NOW)

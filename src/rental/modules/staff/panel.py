@@ -103,6 +103,7 @@ def register_crud(
     service_dep: Any,
     title_of: Any,
     active_label: str = "Aktive",
+    dependencies: Sequence[Any] = (),
 ) -> None:
     """Lista + shto + ndrysho për entitete të thjeshta (kategoritë, pikat, shtesat).
 
@@ -111,11 +112,18 @@ def register_crud(
     base = f"{base}/{path}"
     edit_fields = _with_active(fields, active_label)
 
-    @router.get(f"/{path}", response_class=HTMLResponse, name=f"{tab}_list")
+    @router.get(
+        f"/{path}", response_class=HTMLResponse, name=f"{tab}_list", dependencies=list(dependencies)
+    )
     async def listing(request: Request, service: service_dep) -> HTMLResponse:
         return render_admin(request, list_template, {"items": await service.list_all(), "tab": tab})
 
-    @router.get(f"/{path}/e-re", response_class=HTMLResponse, name=f"{tab}_new")
+    @router.get(
+        f"/{path}/e-re",
+        response_class=HTMLResponse,
+        name=f"{tab}_new",
+        dependencies=list(dependencies),
+    )
     async def new(request: Request) -> HTMLResponse:
         return form_page(
             request,
@@ -126,7 +134,7 @@ def register_crud(
             extra={"tab": tab},
         )
 
-    @router.post(f"/{path}/e-re", name=f"{tab}_create")
+    @router.post(f"/{path}/e-re", name=f"{tab}_create", dependencies=list(dependencies))
     async def create(request: Request, session: SessionDep, service: service_dep) -> Response:
         return await save_form(
             request,
@@ -147,7 +155,12 @@ def register_crud(
             ),
         )
 
-    @router.get(f"/{path}/{{item_id}}", response_class=HTMLResponse, name=f"{tab}_edit")
+    @router.get(
+        f"/{path}/{{item_id}}",
+        response_class=HTMLResponse,
+        name=f"{tab}_edit",
+        dependencies=list(dependencies),
+    )
     async def edit(request: Request, item_id: int, service: service_dep) -> HTMLResponse:
         item = await service.get(item_id)
         return form_page(
@@ -159,7 +172,7 @@ def register_crud(
             extra={"tab": tab},
         )
 
-    @router.post(f"/{path}/{{item_id}}", name=f"{tab}_update")
+    @router.post(f"/{path}/{{item_id}}", name=f"{tab}_update", dependencies=list(dependencies))
     async def update(
         request: Request, item_id: int, session: SessionDep, service: service_dep
     ) -> Response:

@@ -3,12 +3,12 @@
   <p class="muted">{{ total }} rezervime</p>
   {% if bookings %}
   <table class="table">
-    <thead><tr><th>Ref.</th><th>Klienti</th><th>Makina</th><th>Marrja</th><th>Statusi</th></tr></thead>
+    <thead><tr><th>Ref.</th><th>Klienti</th><th>Makina</th><th>Marrja</th><th>Statusi</th><th>Përgjegjësi</th></tr></thead>
     <tbody>{{ booking_rows(bookings) }}</tbody>
   </table>
   {% if pages > 1 %}
   <nav class="pager">
-    {% set base = "/admin/rezervimet?q=" ~ (filters.q | urlencode) ~ "&status=" ~ filters.status ~ "&nga=" ~ filters.nga ~ "&deri=" ~ filters.deri %}
+    {% set base = "/admin/rezervimet?q=" ~ (filters.q | urlencode) ~ "&status=" ~ filters.status ~ "&nga=" ~ filters.nga ~ "&deri=" ~ filters.deri ~ "&pergjegjesi=" ~ filters.pergjegjesi %}
     {% if page > 1 %}<a href="{{ base }}&faqja={{ page - 1 }}" hx-get="{{ base }}&faqja={{ page - 1 }}" hx-target="#booking-table" hx-push-url="true">← Para</a>{% endif %}
     <span>Faqja {{ page }} / {{ pages }}</span>
     {% if page < pages %}<a href="{{ base }}&faqja={{ page + 1 }}" hx-get="{{ base }}&faqja={{ page + 1 }}" hx-target="#booking-table" hx-push-url="true">Pas →</a>{% endif %}

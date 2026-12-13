@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% block title %}Llogaria ime{% endblock %}
+{% block content %}
+<h1>Llogaria ime</h1>
+{% if request.query_params.get("ruajtur") %}<div class="alert alert-success" role="status">Fjalëkalimi u ndryshua. Sesionet në pajisjet e tjera u mbyllën.</div>{% endif %}
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" class="card panel narrow-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <h2>Ndrysho fjalëkalimin</h2>
+  <label>Fjalëkalimi aktual <input type="password" name="current_password" required autocomplete="current-password"></label>
+  <label>Fjalëkalimi i ri <small class="help">të paktën 10 shenja</small>
+    <input type="password" name="new_password" required minlength="10" autocomplete="new-password"></label>
+  <label>Përsëriteni <input type="password" name="repeat_password" required minlength="10" autocomplete="new-password"></label>
+  <button type="submit">Ndrysho</button>
+</form>
+{% endblock %}

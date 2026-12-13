@@ -5,6 +5,7 @@
 <h1>Sot <small>{{ today | local("%d.%m.%Y") }}</small></h1>
 
 {% set sections = [
+  ("mine", "Të miat", mine, "pickup", "S'keni marrë ende asnjë rezervim në menaxhim."),
   ("overdue", "Kthime me vonesë", overdue, "return", "Asnjë vonesë."),
   ("pickups", "Marrje sot", pickups, "pickup", "Asnjë marrje sot."),
   ("returns", "Kthime sot", returns, "return", "Asnjë kthim sot."),
@@ -37,7 +38,7 @@
   <h2>{{ title }}</h2>
   {% if items %}
   <table class="table">
-    <thead><tr><th>Ref.</th><th>Klienti</th><th>Makina</th><th>{{ "Marrja" if show == "pickup" else "Kthimi" }}</th><th>Statusi</th></tr></thead>
+    <thead><tr><th>Ref.</th><th>Klienti</th><th>Makina</th><th>{{ "Marrja" if show == "pickup" else "Kthimi" }}</th><th>Statusi</th><th>Përgjegjësi</th></tr></thead>
     <tbody>{{ booking_rows(items, show) }}</tbody>
   </table>
   {% else %}<p class="muted">{{ empty }}</p>{% endif %}

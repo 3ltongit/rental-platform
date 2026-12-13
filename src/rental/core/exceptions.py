@@ -22,6 +22,12 @@ class NotFoundError(DomainError):
     status_code = status.HTTP_404_NOT_FOUND
 
 
+class ForbiddenError(DomainError):
+    """P.sh. punonjësi s'është përgjegjës për këtë rezervim."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+
+
 class ConflictError(DomainError):
     """P.sh. makina është e zënë në ato data."""
 
@@ -35,9 +41,10 @@ async def _domain_error_handler(request: Request, exc: Exception) -> Response:
     # Faqe e plotë (p.sh. makinë që s'ekziston): shablloni "error.html" i faqes.
     if request.method == "GET" and request.headers.get("HX-Request") != "true":
         templates = request.app.state.templates
+        page = "admin/error.html" if request.url.path.startswith("/admin") else "error.html"
         return templates.TemplateResponse(  # type: ignore[no-any-return]
             request,
-            "error.html",
+            page,
             {"message": exc.message, "code": exc.status_code},
             status_code=exc.status_code,
         )

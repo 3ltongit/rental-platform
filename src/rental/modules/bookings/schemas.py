@@ -140,6 +140,8 @@ class BookingFilters(BaseModel):
     status: list[BookingStatus] = Field(default_factory=list)
     car_id: int | None = None
     customer_id: int | None = None
+    assigned_staff_id: int | None = None  # rezervimet e një punonjësi
+    unassigned: bool = False  # vetëm ato pa përgjegjës
     # Rezervimet që mbivendosen me [from_, to): p.sh. "kush merr/kthen makinë sot".
     from_: AwareDatetime | None = Field(default=None, alias="from")
     to: AwareDatetime | None = None
@@ -192,6 +194,8 @@ class BookingAdminRead(BookingRead):
     swaps: list["CarSwapRead"]
     cancelled_at: datetime | None
     cancellation_reason: str | None
+    assigned_staff_id: int | None  # punonjësi përgjegjës në panel
+    assigned_at: datetime | None
 
 
 class BookingPage(BaseModel):

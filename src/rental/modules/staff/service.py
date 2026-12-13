@@ -1,9 +1,10 @@
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
 from pwdlib import PasswordHash
 
-from rental.core.exceptions import ConflictError, DomainError
+from rental.core.exceptions import ConflictError, DomainError, ForbiddenError, NotFoundError
 from rental.modules.staff.models import Staff
 
 _hasher = PasswordHash.recommended()  # Argon2id
@@ -17,6 +18,8 @@ class StaffRepositoryProtocol(Protocol):
     async def get(self, staff_id: int) -> Staff | None: ...
     async def get_by_email(self, email: str) -> Staff | None: ...
     async def save(self, staff: Staff) -> Staff: ...
+    async def list_all(self) -> Sequence[Staff]: ...
+    async def count_active_superusers(self) -> int: ...
 
 
 def _normalize_email(email: str) -> str:
@@ -27,7 +30,9 @@ class StaffService:
     def __init__(self, repo: StaffRepositoryProtocol) -> None:
         self.repo = repo
 
-    async def create(self, email: str, full_name: str, password: str) -> Staff:
+    async def create(
+        self, email: str, full_name: str, password: str, *, is_superuser: bool = False
+    ) -> Staff:
         email = _normalize_email(email)
         if "@" not in email:
             raise DomainError("Email-i nuk është i vlefshëm.")
@@ -40,6 +45,7 @@ class StaffService:
             full_name=full_name.strip(),
             password_hash=_hasher.hash(password),
             is_active=True,
+            is_superuser=is_superuser,
             session_version=1,
         )
         return await self.repo.save(staff)
@@ -63,6 +69,52 @@ class StaffService:
         if staff is None or not staff.is_active or staff.session_version != session_version:
             return None
         return staff
+
+    async def list_all(self) -> Sequence[Staff]:
+        return await self.repo.list_all()
+
+    async def get(self, staff_id: int) -> Staff:
+        staff = await self.repo.get(staff_id)
+        if staff is None:
+            raise NotFoundError("Llogaria nuk u gjet.")
+        return staff
+
+    async def update(
+        self,
+        staff_id: int,
+        *,
+        full_name: str,
+        is_superuser: bool,
+        is_active: bool,
+        by: Staff,
+    ) -> Staff:
+        """Vetëm superuseri. S'mund të ulë/çaktivizojë veten; mbetet gjithmonë një superuser."""
+        if not by.is_superuser:
+            raise ForbiddenError("Vetëm superuseri menaxhon llogaritë.")
+        staff = await self.get(staff_id)
+        if staff.id == by.id and (not is_superuser or not is_active):
+            raise DomainError("S'mund ta çaktivizoni apo t'ia hiqni vetes rolin e superuserit.")
+        losing_superuser = (
+            staff.is_superuser and staff.is_active and not (is_superuser and is_active)
+        )
+        if losing_superuser and await self.repo.count_active_superusers() <= 1:
+            raise DomainError("Duhet të mbetet të paktën një superuser aktiv.")
+        if len(full_name.strip()) < 2:
+            raise DomainError("Emri është shumë i shkurtër.")
+        if staff.is_active and not is_active:
+            staff.session_version += 1  # del menjëherë nga paneli
+        staff.full_name = full_name.strip()
+        staff.is_superuser = is_superuser
+        staff.is_active = is_active
+        return await self.repo.save(staff)
+
+    async def change_own_password(
+        self, staff_id: int, current_password: str, new_password: str
+    ) -> Staff:
+        staff = await self.get(staff_id)
+        if not _hasher.verify(current_password, staff.password_hash):
+            raise DomainError("Fjalëkalimi aktual nuk është i saktë.")
+        return await self.set_password(staff_id, new_password)
 
     async def set_password(self, staff_id: int, password: str) -> Staff:
         if len(password) < MIN_PASSWORD_LENGTH:

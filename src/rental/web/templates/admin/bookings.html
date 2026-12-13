@@ -14,6 +14,13 @@
       {% for s in statuses %}<option value="{{ s.value }}" {% if filters.status == s.value %}selected{% endif %}>{{ STATUS_LABELS[s.value] }}</option>{% endfor %}
     </select>
   </label>
+  <label>Përgjegjësi
+    <select name="pergjegjesi">
+      {% for value, text in [("", "Të gjithë"), ("une", "Të miat"), ("pa", "Pa përgjegjës")] %}
+      <option value="{{ value }}" {% if filters.pergjegjesi == value %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+  </label>
   <label>Nga <input type="date" name="nga" value="{{ filters.nga }}"></label>
   <label>Deri <input type="date" name="deri" value="{{ filters.deri }}"></label>
   <button type="submit">Filtro</button>

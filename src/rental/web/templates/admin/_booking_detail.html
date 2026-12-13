@@ -9,6 +9,37 @@
     </div>
   </header>
 
+  <div class="owner card panel {{ 'owner-mine' if booking.assigned_staff and staff and booking.assigned_staff.id == staff.id }}">
+    <div>
+      <span class="muted">Përgjegjësi</span>
+      <strong>{{ booking.assigned_staff.full_name if booking.assigned_staff else "Askush ende" }}</strong>
+      {% if booking.assigned_at %}<small class="muted">që nga {{ booking.assigned_at | local }}</small>{% endif %}
+    </div>
+    <div class="owner-actions">
+      {% if can_claim %}
+      <button hx-post="/admin/rezervimet/{{ booking.id }}/merr" hx-target="#booking-detail" hx-swap="outerHTML">Merre në menaxhim</button>
+      {% endif %}
+      {% if booking.assigned_staff and can_manage %}
+      <button class="button-ghost" hx-post="/admin/rezervimet/{{ booking.id }}/liro" hx-target="#booking-detail" hx-swap="outerHTML"
+              hx-confirm="Ta liroj rezervimin? Mund ta marrë çdo kolege.">Liroje</button>
+      {% endif %}
+      {% if team %}
+      <form class="assign" hx-post="/admin/rezervimet/{{ booking.id }}/cakto" hx-target="#booking-detail" hx-swap="outerHTML">
+        <select name="staff_id" aria-label="Cakto te">
+          {% for m in team %}<option value="{{ m.id }}" {% if booking.assigned_staff_id == m.id %}selected{% endif %}>{{ m.full_name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="button-ghost">Cakto</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if not can_manage and booking.status.value in ("pending", "confirmed", "active") %}
+  <div class="alert alert-info" role="status">
+    {% if booking.assigned_staff %}Ky rezervim menaxhohet nga <strong>{{ booking.assigned_staff.full_name }}</strong>. Mund ta shihni, por jo ta ndryshoni.
+    {% else %}Merreni rezervimin në menaxhim për ta konfirmuar, dorëzuar ose ndryshuar.{% endif %}
+  </div>
+  {% endif %}
+
   {% if message %}
   <div class="alert alert-{{ message.kind }}" role="{{ 'alert' if message.kind == 'error' else 'status' }}">{{ message.text }}</div>
   {% endif %}
@@ -162,6 +193,7 @@
       </details>
       {% endif %}
 
+      {% if can_manage %}
       <details class="card panel action">
         <summary>Shënime të brendshme</summary>
       <form hx-post="/admin/rezervimet/{{ b.id }}/shenime" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
@@ -169,6 +201,7 @@
         <button type="submit" class="button-ghost">Ruaj shënimet</button>
       </form>
       </details>
+      {% endif %}
     </aside>
   </div>
 </div>
