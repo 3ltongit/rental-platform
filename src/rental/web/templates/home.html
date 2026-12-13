@@ -4,25 +4,33 @@
 {% set has_airport = locations | selectattr("kind.value", "equalto", "airport") | list %}
 
 {# ---------------------------------------------------------------- Hero #}
-<section class="hero-home">
-  <div class="hero-text">
-    <h1>{{ _("Makina me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
-    <p class="lead">{{ _(tagline) }}</p>
-    {% if car_count %}
-    <ul class="trust">
-      <li>{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
-      {% if min_price %}<li>{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
-      <li>{{ _("Pagesa në marrje") }}</li>
-    </ul>
-    {% endif %}
+<section class="cover">
+  <div class="cover-bg" aria-hidden="true">
+    {% if cover_url %}<img src="{{ cover_url }}" alt="" fetchpriority="high">
+    {% else %}{% include "partials/cover_art.html" %}{% endif %}
   </div>
-  <form class="hero-search card" action="{{ url('/makinat') }}" method="get">
-    <p class="hero-search-title">{{ _("Gjeni makinën tuaj") }}</p>
-    <label>{{ _("Marrja") }} <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
-    <label>{{ _("Kthimi") }} <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
-    <button type="submit">{{ _("Shiko makinat e lira") }}</button>
-    <p class="muted small">{{ _("Shihni çmimin total para se të rezervoni.") }}</p>
-  </form>
+  <div class="cover-inner">
+    <div class="hero-home">
+      <div class="hero-text">
+        <h1>{{ _("Makina me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
+        <p class="lead">{{ _(tagline) }}</p>
+        {% if car_count %}
+        <ul class="trust">
+          <li>{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
+          {% if min_price %}<li>{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
+          <li>{{ _("Pagesa në marrje") }}</li>
+        </ul>
+        {% endif %}
+      </div>
+      <form class="hero-search card" action="{{ url('/makinat') }}" method="get">
+        <p class="hero-search-title">{{ _("Gjeni makinën tuaj") }}</p>
+        <label>{{ _("Marrja") }} <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
+        <label>{{ _("Kthimi") }} <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
+        <button type="submit">{{ _("Shiko makinat e lira") }}</button>
+        <p class="muted small">{{ _("Shihni çmimin total para se të rezervoni.") }}</p>
+      </form>
+    </div>
+  </div>
 </section>
 
 {# ---------------------------------------------------------------- Kategoritë #}

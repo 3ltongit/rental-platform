@@ -1,7 +1,8 @@
 """Flota në panelin e adminit, mbi Postgres."""
 
 import io
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient
@@ -92,7 +93,9 @@ async def test_car_create_edit_and_validation(panel: AsyncClient, api: AsyncClie
         "35.00",
     )
 
-    soon = (datetime.now(UTC).date() + timedelta(days=10)).isoformat()
+    # Paneli llogarit sipas datës në Tiranë (jo UTC): pas mesnate ato ndryshojnë.
+    today = datetime.now(ZoneInfo("Europe/Tirane")).date()
+    soon = (today + timedelta(days=10)).isoformat()
     edit_form = CAR_FORM | {
         "category_id": str(category),
         "is_active": "on",

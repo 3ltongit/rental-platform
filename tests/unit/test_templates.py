@@ -87,3 +87,12 @@ async def test_language_middleware_strips_prefix(path: str, route: str, lang: st
 
     await LanguageMiddleware(app, ["sq", "en"], "sq")({"type": "http", "path": path}, None, None)  # type: ignore[arg-type]
     assert (seen["path"], seen["lang"]) == (route, lang)
+
+
+def test_cover_uses_client_photo_when_present(settings: Settings, tmp_path: Any) -> None:
+    assert create_templates(settings).env.globals["cover_url"] is None  # ilustrimi
+    branding = tmp_path / "branding"
+    (branding / "static").mkdir(parents=True)
+    (branding / "static" / "cover.webp").write_bytes(b"x")
+    custom = settings.model_copy(update={"branding_dir": branding})
+    assert create_templates(custom).env.globals["cover_url"] == "/brand/cover.webp"

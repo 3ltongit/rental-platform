@@ -81,7 +81,8 @@ uv run alembic upgrade head
 1. Te serveri i klientit kopjo `deploy/docker-compose.yml` dhe `deploy/Caddyfile`.
 2. Krijo `.env` nga `.env.example` (emri, domeni, fjalëkalimet, çelësat, versioni i image-it).
 3. Krijo `branding/static/` me `logo.svg` dhe `theme.css`
-   (opsionale: `branding/templates/` për faqe të personalizuara).
+   (opsionale: `cover.jpg`/`.webp` për kopertinën e faqes kryesore, rreth 2400×1000 px; pa të
+   shfaqet një ilustrim në ngjyrat e `theme.css`; `branding/templates/` për faqe të personalizuara).
 4. `docker compose up -d`
 5. Superuseri i parë: `docker compose exec app python -m rental.cli create-staff <email> "<emri>" --superuser`
 

@@ -84,6 +84,16 @@ def create_templates(
     env.globals["currency"] = settings.currency
     env.globals["default_language"] = settings.default_language
     env.globals["tagline"] = settings.tagline
+    # Kopertina e faqes kryesore: foto e klientit nëse e ka (branding/static/cover.*),
+    # përndryshe ilustrimi i vizatuar me ngjyrat e tij.
+    env.globals["cover_url"] = next(
+        (
+            f"/brand/cover.{ext}"
+            for ext in ("webp", "jpg", "jpeg", "png")
+            if (settings.branding_dir / "static" / f"cover.{ext}").is_file()
+        ),
+        None,
+    )
     env.globals["contact"] = {
         "phone": settings.contact_phone,
         # tel: pa hapësira; wa.me: vetëm shifra
