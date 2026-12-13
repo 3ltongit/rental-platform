@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/brand/theme.css">
   {# htmx 2.0.4, i shërbyer nga vetë aplikacioni: pa varësi nga CDN-të e jashtme. #}
   <script src="/static/js/htmx.min.js" defer></script>
+  {# Edhe përgjigjet 4xx shfaqen: përmbajnë formularin me mesazhet e gabimit. #}
+  <meta name="htmx-config" content='{"responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "4..", "swap": true, "error": false}, {"code": "...", "swap": false, "error": true}]}'>
 </head>
 <body>
   <header class="site-header">

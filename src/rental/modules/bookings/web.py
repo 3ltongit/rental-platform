@@ -1,0 +1,307 @@
+"""Faqet publike: kërkimi i makinave sipas datave dhe rezervimi (HTML + HTMX).
+
+Rrjedha:
+    /makinat?nga=..&deri=..     lista; me data: vetëm makinat e lira + çmimi total
+    /rezervo/{car_id}           formulari i rezervimit
+    POST /rezervo/{id}/cmimi    çmimi live (HTMX, në çdo ndryshim të formularit)
+    POST /rezervo/{id}          krijimi -> faqja e konfirmimit (pa URL të veçantë:
+                                referenca s'duhet të mjaftojë për të parë të dhënat)
+"""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, time, timedelta
+from decimal import Decimal
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Request, status
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import ValidationError
+from starlette.datastructures import FormData
+
+from rental.core.exceptions import DomainError
+from rental.core.templates import is_htmx
+from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
+from rental.modules.bookings.models import Extra
+from rental.modules.bookings.pricing import calculate_price
+from rental.modules.bookings.schemas import BookingCreate, ExtraChoice
+from rental.modules.fleet.deps import LocationServiceDep
+from rental.modules.fleet.models import Car
+
+router = APIRouter(tags=["web"], include_in_schema=False)
+
+# Fushat e BookingCreate -> emrat e fushave në formular (për mesazhet e gabimeve).
+_FIELD_NAMES = {
+    ("pickup_at",): "nga",
+    ("return_at",): "deri",
+    ("customer", "email"): "email",
+    ("customer", "full_name"): "full_name",
+    ("driver", "full_name"): "full_name",
+    ("customer", "phone"): "phone",
+    ("driver", "birth_date"): "birth_date",
+    ("driver", "license_number"): "license_number",
+    ("driver", "license_issued_on"): "license_issued_on",
+    ("flight_number",): "flight_number",
+    ("notes",): "notes",
+}
+HONEYPOT = "website"  # fushë e fshehur: e plotësojnë vetëm botët
+
+
+@dataclass
+class Period:
+    """Datat e zgjedhura në faqe, si tekst (për formularin) dhe si kohë me zonë."""
+
+    nga: str = ""
+    deri: str = ""
+    pickup_at: datetime | None = None
+    return_at: datetime | None = None
+    error: str | None = None
+
+    @property
+    def valid(self) -> bool:
+        return self.pickup_at is not None and self.return_at is not None and not self.error
+
+
+@dataclass
+class FormState:
+    values: dict[str, str] = field(default_factory=dict)
+    errors: dict[str, str] = field(default_factory=dict)
+    message: str | None = None
+
+
+def _templates(request: Request) -> Jinja2Templates:
+    templates: Jinja2Templates = request.app.state.templates
+    return templates
+
+
+def _tz(request: Request) -> ZoneInfo:
+    tz: ZoneInfo = request.app.state.settings.tz
+    return tz
+
+
+def _parse_local(value: str, tz: ZoneInfo) -> datetime:
+    """'2027-06-01T10:00' nga <input type=datetime-local> -> kohë me zonë."""
+    return datetime.fromisoformat(value).replace(tzinfo=tz)
+
+
+def _period(nga: str, deri: str, tz: ZoneInfo, now: datetime) -> Period:
+    period = Period(nga=nga, deri=deri)
+    if not nga or not deri:
+        return period
+    try:
+        period.pickup_at = _parse_local(nga, tz)
+        period.return_at = _parse_local(deri, tz)
+    except ValueError:
+        period.error = "Datat nuk janë të vlefshme."
+        return period
+    if period.return_at <= period.pickup_at:
+        period.error = "Koha e kthimit duhet të jetë pas kohës së marrjes."
+    elif period.pickup_at < now:
+        period.error = "Koha e marrjes nuk mund të jetë në të kaluarën."
+    return period
+
+
+def _default_period(tz: ZoneInfo, now: datetime) -> tuple[str, str]:
+    """Nesër në 10:00, për 3 ditë - vlerat fillestare të formularit."""
+    tomorrow = now.astimezone(tz).date() + timedelta(days=1)
+    start = datetime.combine(tomorrow, time(10, 0))
+    return start.isoformat(timespec="minutes"), (start + timedelta(days=3)).isoformat(
+        timespec="minutes"
+    )
+
+
+# ---------------------------------------------------------------- Lista e makinave
+
+
+@router.get("/makinat", response_class=HTMLResponse)
+async def cars_page(
+    request: Request, service: BookingServiceDep, nga: str = "", deri: str = ""
+) -> HTMLResponse:
+    now = datetime.now(UTC)
+    period = _period(nga, deri, _tz(request), now)
+    cars = list(await service.fleet.list_cars())
+    totals: dict[int, Decimal] = {}
+    if period.valid:
+        assert period.pickup_at and period.return_at  # noqa: S101 - valid e garanton
+        available = await service.available_car_ids(period.pickup_at, period.return_at)
+        cars = [car for car in cars if car.id in available]
+        for car in cars:
+            price = calculate_price(car.daily_price, period.pickup_at, period.return_at)
+            totals[car.id] = price.base_price - price.discount
+    if not nga and not deri:
+        period.nga, period.deri = _default_period(_tz(request), now)
+
+    context = {"cars": cars, "period": period, "totals": totals}
+    # Kërkesë HTMX -> vetëm lista; kërkesë normale -> faqja e plotë.
+    name = "partials/car_list.html" if is_htmx(request) else "fleet/list.html"
+    return _templates(request).TemplateResponse(request, name, context)
+
+
+# ---------------------------------------------------------------- Formulari i rezervimit
+
+
+async def _form_context(
+    car: Car,
+    state: FormState,
+    extras: ExtraServiceDep,
+    locations: LocationServiceDep,
+) -> dict[str, Any]:
+    return {
+        "car": car,
+        "state": state,
+        "extras": await extras.list_active(),
+        "locations": await locations.list_active(),
+        "honeypot": HONEYPOT,
+    }
+
+
+@router.get("/rezervo/{car_id}", response_class=HTMLResponse)
+async def booking_page(
+    request: Request,
+    car_id: int,
+    service: BookingServiceDep,
+    extras: ExtraServiceDep,
+    locations: LocationServiceDep,
+    nga: str = "",
+    deri: str = "",
+) -> HTMLResponse:
+    car = await service.fleet.get_car(car_id)
+    if not nga or not deri:
+        nga, deri = _default_period(_tz(request), datetime.now(UTC))
+    state = FormState(values={"nga": nga, "deri": deri})
+    context = await _form_context(car, state, extras, locations)
+    return _templates(request).TemplateResponse(request, "booking/page.html", context)
+
+
+def _extra_choices(form: FormData, extras: list[Extra]) -> list[ExtraChoice]:
+    choices = []
+    for extra in extras:
+        raw = str(form.get(f"extra_{extra.id}", "0") or "0")
+        quantity = int(raw) if raw.isdigit() else 0
+        if quantity > 0:
+            choices.append(ExtraChoice(extra_id=extra.id, quantity=quantity))
+    return choices
+
+
+def _optional_id(value: object) -> int | None:
+    text = str(value or "")
+    return int(text) if text.isdigit() else None
+
+
+@router.post("/rezervo/{car_id}/cmimi", response_class=HTMLResponse)
+async def booking_quote(
+    request: Request, car_id: int, service: BookingServiceDep, extras: ExtraServiceDep
+) -> HTMLResponse:
+    """Çmimi live: thirret nga HTMX sa herë ndryshon formulari."""
+    form = await request.form()
+    now = datetime.now(UTC)
+    period = _period(str(form.get("nga", "")), str(form.get("deri", "")), _tz(request), now)
+    context: dict[str, Any] = {"quote": None, "error": period.error}
+    if period.valid:
+        assert period.pickup_at and period.return_at  # noqa: S101
+        try:
+            context["quote"] = await service.quote(
+                car_id,
+                period.pickup_at,
+                period.return_at,
+                pickup_location_id=_optional_id(form.get("pickup_location_id")),
+                dropoff_location_id=_optional_id(form.get("dropoff_location_id")),
+                extras=_extra_choices(form, list(await extras.list_active())),
+                now=now,
+            )
+        except DomainError as exc:
+            context["error"] = exc.message
+    return _templates(request).TemplateResponse(request, "booking/_quote.html", context)
+
+
+@router.post("/rezervo/{car_id}", response_class=HTMLResponse)
+async def booking_submit(
+    request: Request,
+    car_id: int,
+    service: BookingServiceDep,
+    extras: ExtraServiceDep,
+    locations: LocationServiceDep,
+) -> HTMLResponse:
+    form = await request.form()
+    values = {k: str(v) for k, v in form.items() if isinstance(v, str)}
+    car = await service.fleet.get_car(car_id)
+    templates = _templates(request)
+
+    async def form_again(state: FormState, code: int) -> HTMLResponse:
+        context = await _form_context(car, state, extras, locations)
+        return templates.TemplateResponse(request, "booking/_form.html", context, status_code=code)
+
+    if values.get(HONEYPOT):
+        return await form_again(
+            FormState(values, message="Kërkesa u refuzua."), status.HTTP_400_BAD_REQUEST
+        )
+
+    now = datetime.now(UTC)
+    period = _period(values.get("nga", ""), values.get("deri", ""), _tz(request), now)
+    if period.error:
+        return await form_again(
+            FormState(values, errors={"deri": period.error}), status.HTTP_422_UNPROCESSABLE_CONTENT
+        )
+
+    try:
+        data = BookingCreate.model_validate(
+            {
+                "car_id": car_id,
+                "pickup_at": period.pickup_at,
+                "return_at": period.return_at,
+                "pickup_location_id": _optional_id(values.get("pickup_location_id")),
+                "dropoff_location_id": _optional_id(values.get("dropoff_location_id")),
+                "customer": {
+                    "email": values.get("email", ""),
+                    "full_name": values.get("full_name", ""),
+                    "phone": values.get("phone", ""),
+                },
+                "driver": {
+                    "full_name": values.get("full_name", ""),
+                    "birth_date": values.get("birth_date") or None,
+                    "license_number": values.get("license_number", ""),
+                    "license_issued_on": values.get("license_issued_on") or None,
+                },
+                "extras": _extra_choices(form, list(await extras.list_active())),
+                "flight_number": values.get("flight_number") or None,
+                "notes": values.get("notes") or None,
+            }
+        )
+    except ValidationError as exc:
+        return await form_again(
+            FormState(values, errors=_field_errors(exc)), status.HTTP_422_UNPROCESSABLE_CONTENT
+        )
+
+    try:
+        booking = await service.create_booking(data, now=now)
+    except DomainError as exc:
+        return await form_again(FormState(values, message=exc.message), exc.status_code)
+
+    context = {"booking": booking, "car": car, "email": data.customer.email}
+    return templates.TemplateResponse(request, "booking/_confirmed.html", context)
+
+
+def _field_errors(exc: ValidationError) -> dict[str, str]:
+    errors: dict[str, str] = {}
+    for error in exc.errors():
+        loc = tuple(str(part) for part in error["loc"] if not isinstance(part, int))
+        name = _FIELD_NAMES.get(loc, "form")
+        errors.setdefault(name, _human_message(error))
+    return errors
+
+
+def _human_message(error: Any) -> str:
+    kind = error.get("type", "")
+    if kind == "missing" or (kind == "string_too_short" and not error.get("input")):
+        return "Kjo fushë është e detyrueshme."
+    if kind.startswith("value_error") and "email" in str(error.get("msg", "")).lower():
+        return "Email-i nuk është i vlefshëm."
+    if kind.startswith("date"):
+        return "Data nuk është e vlefshme."
+    if kind == "string_too_short":
+        return "Teksti është shumë i shkurtër."
+    if kind == "string_too_long":
+        return "Teksti është shumë i gjatë."
+    message = str(error.get("msg", "Vlerë e pavlefshme."))
+    return message.removeprefix("Value error, ")

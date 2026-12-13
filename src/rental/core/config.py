@@ -7,8 +7,9 @@ jo nga kodi. Kështu i njëjti image Docker shërben për të gjithë klientët.
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
     company_name: str = "Rent a Car"
     default_language: str = "sq"
     currency: str = "EUR"
+    # Orët që zgjedh klienti në faqe ("10:00") interpretohen në këtë zonë.
+    timezone: str = "Europe/Tirane"
     branding_dir: Path = Path("branding")
 
     # Fotot e ngarkuara (shërbehen te /media). Në Docker: volum i përhershëm.
@@ -44,6 +47,19 @@ class Settings(BaseSettings):
 
     # Pagesat: shto emrin këtu kur shtohet një ofrues i ri te payments/providers.
     payment_provider: Literal["cash"] = "cash"
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Zonë kohore e panjohur: {value}") from exc
+        return value
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
 
 
 @lru_cache

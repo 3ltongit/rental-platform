@@ -34,6 +34,18 @@ class BookingRepository:
         taken = await self.session.scalar(select(exists(overlap)))
         return not taken
 
+    async def busy_car_ids(self, start: datetime, end: datetime) -> set[int]:
+        """Makinat e zëna (pjesërisht) në [start, end) - një query për gjithë listën."""
+        result = await self.session.scalars(
+            select(Booking.car_id)
+            .where(
+                Booking.status.in_(BLOCKING_STATUSES),
+                Booking.car_period.overlaps(Range(start, end, bounds="[)")),
+            )
+            .distinct()
+        )
+        return set(result.all())
+
     async def get(self, booking_id: int) -> Booking | None:
         return await self.session.get(Booking, booking_id)
 

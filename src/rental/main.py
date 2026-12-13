@@ -17,8 +17,8 @@ from rental.core.exceptions import register_exception_handlers
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
 from rental.modules.bookings import api as bookings_api
 from rental.modules.bookings import jobs as bookings_jobs
+from rental.modules.bookings import web as bookings_web
 from rental.modules.fleet import api as fleet_api
-from rental.modules.fleet import web as fleet_web
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_v1)
 
     # Faqet web (HTML + HTMX).
-    app.include_router(fleet_web.router)
+    app.include_router(bookings_web.router)
 
     @app.get("/", include_in_schema=False)
     async def home() -> RedirectResponse:

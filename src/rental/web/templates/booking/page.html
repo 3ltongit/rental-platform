@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Rezervo {{ car.brand }} {{ car.model }} – {{ company_name }}{% endblock %}
+{% block content %}
+<p><a href="/makinat">← Të gjitha makinat</a></p>
+<div class="booking-layout">
+  <section class="car-summary">
+    {% if car.images %}
+    {% set photo = car.images[0] %}
+    <img src="/media/{{ photo.path }}" alt="{{ photo.alt | tr or (car.brand ~ ' ' ~ car.model) }}"
+         width="{{ photo.width }}" height="{{ photo.height }}">
+    {% endif %}
+    <h1>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h1>
+    <ul class="specs">
+      <li>{{ car.seats }} vende · {{ car.doors }} dyer{% if car.luggage %} · {{ car.luggage }} valixhe{% endif %}</li>
+      <li>{{ car.transmission | label }} · {{ car.fuel | label }}{% if car.engine %} · {{ car.engine }}{% endif %}</li>
+      <li>{{ car.daily_price }} {{ currency }} / ditë{% if car.daily_km_limit %} · deri {{ car.daily_km_limit }} km/ditë{% else %} · km pa kufi{% endif %}</li>
+      <li>Depozita: {{ car.effective_deposit }} {{ currency }}</li>
+      <li>Shoferi: të paktën {{ car.effective_min_driver_age }} vjeç, patentë {{ car.effective_min_license_years }}+ vjet</li>
+    </ul>
+    {% if car.description %}<p>{{ car.description | tr }}</p>{% endif %}
+  </section>
+
+  <section>
+    {% include "booking/_form.html" %}
+  </section>
+</div>
+{% endblock %}

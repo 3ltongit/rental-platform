@@ -3,9 +3,18 @@
 {% block content %}
 <h1>Makinat tona</h1>
 
-<button hx-get="/makinat" hx-target="#car-list" hx-swap="innerHTML">Rifresko</button>
+<form class="search" hx-get="/makinat" hx-target="#car-list" hx-push-url="true"
+      hx-trigger="submit, change">
+  <label>Marrja
+    <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required>
+  </label>
+  <label>Kthimi
+    <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required>
+  </label>
+  <button type="submit">Kërko makina të lira</button>
+</form>
 
-<div id="car-list">
+<div id="car-list" aria-live="polite">
   {% include "partials/car_list.html" %}
 </div>
 {% endblock %}

@@ -15,6 +15,26 @@ from rental.core.database import Translated
 
 DEFAULT_TEMPLATES = Path(__file__).resolve().parent.parent / "web" / "templates"
 
+# Etiketat në faqe për vlerat teknike (karburanti, transmisioni...).
+# Një klient mund t'i ndryshojë duke mbishkruar shabllonin, pa prekur kodin.
+LABELS = {
+    "manual": "Manuale",
+    "automatic": "Automatike",
+    "petrol": "Benzinë",
+    "diesel": "Naftë",
+    "lpg": "Gaz",
+    "petrol_lpg": "Benzinë-gaz",
+    "hybrid": "Hibride",
+    "electric": "Elektrike",
+    "office": "Zyrë",
+    "airport": "Aeroport",
+    "port": "Port",
+    "hotel": "Hotel",
+    "other": "Tjetër",
+    "per_day": "në ditë",
+    "per_booking": "një herë",
+}
+
 
 def create_templates(settings: Settings) -> Jinja2Templates:
     env = Environment(
@@ -37,6 +57,11 @@ def create_templates(settings: Settings) -> Jinja2Templates:
         return value.get(settings.default_language) or next(iter(value.values()))
 
     env.filters["tr"] = translate
+    env.filters["label"] = lambda value: LABELS.get(str(value), str(value))
+    # Kohët ruhen në UTC; klientit i shfaqen në zonën e kompanisë.
+    env.filters["local"] = lambda value, fmt="%d.%m.%Y %H:%M": value.astimezone(
+        settings.tz
+    ).strftime(fmt)
     return Jinja2Templates(env=env)
 
 

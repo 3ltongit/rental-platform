@@ -1,5 +1,6 @@
 import secrets
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
@@ -8,7 +9,12 @@ from sqlalchemy.dialects.postgresql import Range
 
 from rental.core.exceptions import ConflictError, DomainError, NotFoundError
 from rental.modules.bookings.models import Booking, BookingExtra, BookingStatus, Extra
-from rental.modules.bookings.pricing import calculate_price, extra_total, rental_days
+from rental.modules.bookings.pricing import (
+    PriceBreakdown,
+    calculate_price,
+    extra_total,
+    rental_days,
+)
 from rental.modules.bookings.repository import DuplicateReferenceError
 from rental.modules.bookings.schemas import BookingCreate, ExtraChoice
 from rental.modules.customers.service import CustomerService
@@ -18,6 +24,7 @@ from rental.modules.fleet.service import FleetService
 
 class BookingRepositoryProtocol(Protocol):
     async def is_car_available(self, car_id: int, start: datetime, end: datetime) -> bool: ...
+    async def busy_car_ids(self, start: datetime, end: datetime) -> set[int]: ...
     async def get_extras(self, extra_ids: Sequence[int]) -> Sequence[Extra]: ...
     async def add(self, booking: Booking) -> Booking: ...
 
@@ -55,6 +62,21 @@ def location_fees(pickup: Location | None, dropoff: Location | None) -> Decimal:
     return sum((loc.fee for loc in locations.values()), Decimal(0))
 
 
+@dataclass(frozen=True)
+class Quote:
+    """Çmimi i një rezervimi të mundshëm, pa e ruajtur. Përdoret edhe nga krijimi."""
+
+    car: Car
+    pickup: Location | None
+    dropoff: Location | None
+    price: PriceBreakdown
+    extras: list[BookingExtra]
+
+    @property
+    def deposit(self) -> Decimal:
+        return self.car.effective_deposit
+
+
 class BookingService:
     def __init__(
         self,
@@ -69,26 +91,56 @@ class BookingService:
         self.customers = customers
         self.currency = currency
 
-    async def create_booking(self, data: BookingCreate, *, now: datetime) -> Booking:
-        if data.pickup_at < now:
+    async def quote(
+        self,
+        car_id: int,
+        pickup_at: datetime,
+        return_at: datetime,
+        *,
+        pickup_location_id: int | None = None,
+        dropoff_location_id: int | None = None,
+        extras: Sequence[ExtraChoice] = (),
+        now: datetime,
+    ) -> Quote:
+        """Kontrollon datat, disponueshmërinë, pikat, shtesat dhe llogarit çmimin."""
+        if return_at <= pickup_at:
+            raise DomainError("Koha e kthimit duhet të jetë pas kohës së marrjes.")
+        if pickup_at < now:
             raise DomainError("Koha e marrjes nuk mund të jetë në të kaluarën.")
-        car = await self.fleet.get_car(data.car_id)
-        check_driver(
-            car, data.driver.birth_date, data.driver.license_issued_on, data.pickup_at.date()
-        )
-        pickup = await self.fleet.get_location(data.pickup_location_id)
-        dropoff = await self.fleet.get_location(data.dropoff_location_id)
-        if not await self.repo.is_car_available(car.id, data.pickup_at, data.return_at):
+        car = await self.fleet.get_car(car_id)
+        pickup = await self.fleet.get_location(pickup_location_id)
+        dropoff = await self.fleet.get_location(dropoff_location_id)
+        if not await self.repo.is_car_available(car.id, pickup_at, return_at):
             raise ConflictError("Makina nuk është e lirë në këto data.")
 
-        days = rental_days(data.pickup_at, data.return_at)
-        extras = await self._booking_extras(data.extras, days)
+        booking_extras = await self._booking_extras(extras, rental_days(pickup_at, return_at))
         price = calculate_price(
             car.daily_price,
+            pickup_at,
+            return_at,
+            location_fees=location_fees(pickup, dropoff),
+            extras_total=sum((e.total for e in booking_extras), Decimal(0)),
+        )
+        return Quote(car, pickup, dropoff, price, booking_extras)
+
+    async def available_car_ids(self, pickup_at: datetime, return_at: datetime) -> set[int]:
+        """Makinat (nga ato aktive) që s'kanë rezervim në këtë periudhë."""
+        busy = await self.repo.busy_car_ids(pickup_at, return_at)
+        return {car.id for car in await self.fleet.list_cars()} - busy
+
+    async def create_booking(self, data: BookingCreate, *, now: datetime) -> Booking:
+        quote = await self.quote(
+            data.car_id,
             data.pickup_at,
             data.return_at,
-            location_fees=location_fees(pickup, dropoff),
-            extras_total=sum((e.total for e in extras), Decimal(0)),
+            pickup_location_id=data.pickup_location_id,
+            dropoff_location_id=data.dropoff_location_id,
+            extras=data.extras,
+            now=now,
+        )
+        car, price, extras = quote.car, quote.price, quote.extras
+        check_driver(
+            car, data.driver.birth_date, data.driver.license_issued_on, data.pickup_at.date()
         )
         customer = await self.customers.get_or_create(data.customer)
 

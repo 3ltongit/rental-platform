@@ -1,0 +1,11 @@
+<div class="confirmed" role="status" tabindex="-1" hx-on::load="this.focus()">
+  <h2>Faleminderit! Rezervimi u regjistrua.</h2>
+  <p>Referenca: <strong class="reference">{{ booking.reference }}</strong></p>
+  <ul>
+    <li>{{ car.brand }} {{ car.model }}</li>
+    <li>{{ booking.pickup_at | local }} → {{ booking.return_at | local }} ({{ booking.rental_days }} ditë)</li>
+    <li>Gjithsej: <strong>{{ booking.total_price }} {{ booking.currency }}</strong> · depozitë {{ booking.deposit }} {{ booking.currency }}</li>
+  </ul>
+  <p>Rezervimi pret konfirmimin nga stafi. Do t'ju kontaktojmë në <strong>{{ email }}</strong>.
+     Ruajeni referencën: ju duhet për çdo pyetje.</p>
+</div>
