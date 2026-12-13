@@ -1,0 +1,46 @@
+{#- Një fushë formulari sipas llojit (shih rental/core/forms.py). -#}
+{% macro field(f, values, errors, options, languages) %}
+{% set value = values.get(f.name, "") %}
+{% set err = errors.get(f.name) %}
+{% set id = "f-" ~ f.name %}
+{% set opts = options.get(f.name) or f.options or [] %}
+{% if f.kind == "checkbox" %}
+<label class="check {{ 'wide' if f.wide }}">
+  <input type="checkbox" name="{{ f.name }}" id="{{ id }}" {% if value %}checked{% endif %}> {{ f.label }}
+</label>
+{% elif f.kind == "translated" %}
+<fieldset class="translated {{ 'wide' if f.wide }}">
+  <legend>{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</legend>
+  {% for lang in languages %}
+  {% set text = value.get(lang, "") if value is mapping else "" %}
+  <label class="lang"><span class="lang-code">{{ lang | upper }}</span>
+    {% if f.attrs.get("multiline") %}
+    <textarea name="{{ f.name }}__{{ lang }}" rows="2">{{ text }}</textarea>
+    {% else %}
+    <input name="{{ f.name }}__{{ lang }}" value="{{ text }}" {% if f.required and loop.first %}required{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  {% if f.help %}<small class="help">{{ f.help }}</small>{% endif %}
+  {% if err %}<span class="field-error">{{ err }}</span>{% endif %}
+</fieldset>
+{% else %}
+<label class="{{ 'wide' if f.wide or f.kind == 'textarea' }}" for="{{ id }}">
+  <span>{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</span>
+  {% if f.kind == "select" %}
+  <select name="{{ f.name }}" id="{{ id }}" {% if f.required %}required{% endif %} {% if err %}aria-invalid="true"{% endif %}>
+    {% for val, text in opts %}<option value="{{ val }}" {% if val == value | string %}selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  {% elif f.kind == "textarea" %}
+  <textarea name="{{ f.name }}" id="{{ id }}" rows="3" {% if err %}aria-invalid="true"{% endif %}>{{ value }}</textarea>
+  {% else %}
+  <input name="{{ f.name }}" id="{{ id }}" value="{{ value }}"
+    {% if f.kind == "number" %}type="number" step="1"{% elif f.kind == "decimal" %}type="number" step="0.01" min="0" inputmode="decimal"{% elif f.kind == "date" %}type="date"{% else %}type="text"{% endif %}
+    {% for k, v in f.attrs.items() if k != "multiline" %} {{ k }}="{{ v }}"{% endfor %}
+    {% if f.required %}required{% endif %} {% if err %}aria-invalid="true"{% endif %}>
+  {% endif %}
+  {% if f.help %}<small class="help">{{ f.help }}</small>{% endif %}
+  {% if err %}<span class="field-error">{{ err }}</span>{% endif %}
+</label>
+{% endif %}
+{% endmacro %}

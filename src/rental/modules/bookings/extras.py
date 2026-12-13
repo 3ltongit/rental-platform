@@ -11,6 +11,7 @@ from rental.modules.bookings.schemas import ExtraCreate, ExtraUpdate
 class ExtraRepositoryProtocol(Protocol):
     async def get(self, extra_id: int) -> Extra | None: ...
     async def list_active(self) -> Sequence[Extra]: ...
+    async def list_all(self) -> Sequence[Extra]: ...
     async def exists_code(self, code: str) -> bool: ...
     async def save(self, extra: Extra) -> Extra: ...
 
@@ -21,6 +22,18 @@ class ExtraService:
 
     async def list_active(self) -> Sequence[Extra]:
         return await self.repo.list_active()
+
+    async def list_all(self) -> Sequence[Extra]:
+        return await self.repo.list_all()
+
+    async def get(self, extra_id: int) -> Extra:
+        return await self._get(extra_id)
+
+    async def _get(self, extra_id: int) -> Extra:
+        extra = await self.repo.get(extra_id)
+        if extra is None:
+            raise NotFoundError("Shtesa nuk u gjet.")
+        return extra
 
     async def create(self, data: ExtraCreate) -> Extra:
         if await self.repo.exists_code(data.code):

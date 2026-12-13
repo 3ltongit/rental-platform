@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% from "admin/_form_fields.html" import field %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% if tab %}{% include "admin/_fleet_tabs.html" %}{% endif %}
+<a class="back-link" href="{{ back_url }}">← Kthehu</a>
+<h1>{{ title }}</h1>
+
+{% if alerts %}
+<ul class="alerts">{% for a in alerts %}<li class="{{ 'overdue' if a.overdue else 'soon' }}">{{ a.text }}</li>{% endfor %}</ul>
+{% endif %}
+{% if errors.get("__form__") %}<div class="alert alert-error" role="alert">{{ errors["__form__"] }}</div>
+{% elif errors %}<div class="alert alert-error" role="alert">Kontrolloni fushat e shënuara më poshtë.</div>{% endif %}
+
+<form method="post" class="admin-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  {% for group, fields in groups.items() %}
+  <section class="card panel">
+    {% if group %}<h2>{{ group }}</h2>{% endif %}
+    <div class="form-grid">
+      {% for f in fields %}{{ field(f, values, errors, options, languages) }}{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+  <div class="form-actions">
+    <button type="submit">Ruaj</button>
+    <a href="{{ back_url }}" class="button button-ghost">Anulo</a>
+  </div>
+</form>
+
+{% if after_form %}{% include after_form %}{% endif %}
+{% endblock %}

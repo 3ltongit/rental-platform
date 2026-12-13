@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Klienti (branding)
     company_name: str = "Rent a Car"
     default_language: str = "sq"
+    # Gjuhët e përmbajtjes (emrat, përshkrimet): paneli shfaq një fushë për secilën.
+    # Në .env: RENTAL_CONTENT_LANGUAGES='["sq", "en", "it"]'
+    content_languages: list[str] = Field(default=["sq", "en"], min_length=1)
     currency: str = "EUR"
     # Orët që zgjedh klienti në faqe ("10:00") interpretohen në këtë zonë.
     timezone: str = "Europe/Tirane"

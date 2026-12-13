@@ -178,6 +178,10 @@ class ExtraRepository:
         )
         return result.all()
 
+    async def list_all(self) -> Sequence[Extra]:
+        result = await self.session.scalars(select(Extra).order_by(Extra.sort_order, Extra.id))
+        return result.all()
+
     async def exists_code(self, code: str) -> bool:
         result = await self.session.scalar(select(Extra.id).where(Extra.code == code))
         return result is not None

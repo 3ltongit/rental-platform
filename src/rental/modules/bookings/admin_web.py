@@ -20,21 +20,27 @@ from pydantic import ValidationError
 
 from rental.core.database import SessionDep
 from rental.core.exceptions import DomainError
+from rental.core.forms import FormField
+from rental.core.templates import LABELS
 from rental.modules.bookings.admin import ALLOWED_FROM, BookingAdminService
-from rental.modules.bookings.deps import BookingServiceDep
-from rental.modules.bookings.models import Booking, BookingStatus
+from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
+from rental.modules.bookings.models import Booking, BookingStatus, ExtraPricing
 from rental.modules.bookings.repository import BookingRepository
 from rental.modules.bookings.schemas import (
     BookingFilters,
     CancelIn,
     ChangeCarIn,
+    ExtraCreate,
+    ExtraUpdate,
     HandoverIn,
     RescheduleIn,
     ReturnIn,
     SwapCarIn,
 )
+from rental.modules.fleet.alerts import car_alerts
 from rental.modules.fleet.deps import FleetServiceDep
 from rental.modules.staff.auth import CurrentStaff, current_staff
+from rental.modules.staff.panel import register_crud
 from rental.modules.staff.web import render_admin
 
 router = APIRouter(
@@ -96,6 +102,12 @@ async def dashboard(request: Request, service: PanelServiceDep) -> HTMLResponse:
         "returns": await section(status=[S.ACTIVE], return_from=today, return_to=tomorrow),
         "overdue": await section(status=[S.ACTIVE], return_to=now),
         "pending": await section(status=[S.PENDING]),
+        # Makinat aktive me dokumente/servis që skadojnë së shpejti ose kanë skaduar.
+        "fleet_alerts": [
+            (car, alerts)
+            for car in await service.fleet.list_all_cars()
+            if car.is_active and (alerts := car_alerts(car, today.date()))
+        ],
     }
     return render_admin(request, "admin/dashboard.html", context)
 
@@ -328,3 +340,38 @@ async def booking_action(
     booking = await service.get(booking_id)
     context = await _detail_context(request, booking, booking_service) | {"message": message}
     return render_admin(request, "admin/_booking_detail.html", context, status_code=code)
+
+
+# ---------------------------------------------------------------- Katalogu i shtesave
+
+EXTRA_FIELDS = [
+    FormField("code", "Kodi", required=True, help="Shkronja të vogla dhe _, p.sh. child_seat"),
+    FormField("name", "Emri", "translated", required=True),
+    FormField("description", "Përshkrimi", "translated", wide=True, attrs={"multiline": "1"}),
+    FormField(
+        "pricing",
+        "Si paguhet",
+        "select",
+        required=True,
+        options=[(p.value, LABELS.get(p.value, p.value)) for p in ExtraPricing],
+    ),
+    FormField("price", "Çmimi", "decimal", required=True),
+    FormField("max_total", "Tavani për rezervim", "decimal", help="Bosh = pa tavan"),
+    FormField("max_quantity", "Sasia maksimale", "number", required=True),
+    FormField("sort_order", "Renditja", "number", required=True),
+]
+
+register_crud(
+    router,
+    base="/admin",
+    path="shtesat",
+    tab="extras",
+    title_new="Shtesë e re",
+    list_template="admin/fleet/extras.html",
+    fields=EXTRA_FIELDS,
+    defaults={"pricing": "per_day", "max_quantity": "1", "sort_order": "0"},
+    create_schema=ExtraCreate,
+    update_schema=ExtraUpdate,
+    service_dep=ExtraServiceDep,
+    title_of=lambda e: f"Shtesa: {e.name.get('sq') or next(iter(e.name.values()))}",
+)

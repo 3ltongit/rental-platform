@@ -26,7 +26,7 @@ def render_admin(
 ) -> HTMLResponse:
     """Shabllonet e panelit marrin gjithmonë punonjësin dhe token-in CSRF."""
     templates: Jinja2Templates = request.app.state.templates
-    full = {"staff": getattr(request.state, "staff", None), "csrf": csrf_token(request)}
+    full = {"staff": getattr(request.state, "staff_view", None), "csrf": csrf_token(request)}
     return templates.TemplateResponse(
         request, name, full | (context or {}), status_code=status_code
     )

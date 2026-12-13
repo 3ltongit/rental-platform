@@ -21,6 +21,13 @@ class CarRepository:
         )
         return result.all()
 
+    async def list_all(self) -> Sequence[Car]:
+        """Edhe të çaktivizuarat (për panelin)."""
+        result = await self.session.scalars(
+            select(Car).order_by(Car.is_active.desc(), Car.brand, Car.model, Car.id)
+        )
+        return result.all()
+
     async def exists_plate(self, plate: str) -> bool:
         result = await self.session.scalar(select(Car.id).where(Car.plate == plate))
         return result is not None
@@ -59,6 +66,12 @@ class CategoryRepository:
         )
         return result.all()
 
+    async def list_all(self) -> Sequence[CarCategory]:
+        result = await self.session.scalars(
+            select(CarCategory).order_by(CarCategory.sort_order, CarCategory.id)
+        )
+        return result.all()
+
     async def exists_slug(self, slug: str) -> bool:
         result = await self.session.scalar(select(CarCategory.id).where(CarCategory.slug == slug))
         return result is not None
@@ -84,6 +97,12 @@ class LocationRepository:
         )
         return result.all()
 
+    async def list_all(self) -> Sequence[Location]:
+        result = await self.session.scalars(
+            select(Location).order_by(Location.sort_order, Location.id)
+        )
+        return result.all()
+
     async def save(self, location: Location) -> Location:
         self.session.add(location)
         await self.session.flush()
@@ -102,6 +121,14 @@ class CarImageRepository:
             select(func.count()).select_from(CarImage).where(CarImage.car_id == car_id)
         )
         return result or 0
+
+    async def list_for_car(self, car_id: int) -> Sequence[CarImage]:
+        result = await self.session.scalars(
+            select(CarImage)
+            .where(CarImage.car_id == car_id)
+            .order_by(CarImage.sort_order, CarImage.id)
+        )
+        return result.all()
 
     async def get(self, car_id: int, image_id: int) -> CarImage | None:
         image = await self.session.get(CarImage, image_id)

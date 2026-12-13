@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% block title %}Shtesat{% endblock %}
+{% block content %}
+{% include "admin/_fleet_tabs.html" %}
+<div class="page-head"><h1>Shtesat</h1><a class="button" href="/admin/shtesat/e-re">+ Shto shtesë</a></div>
+<div class="card panel">
+  {% if items %}
+  <table class="table">
+    <thead><tr><th>Emri</th><th>Kodi</th><th>Çmimi</th><th>Tavani</th><th>Sasia maks.</th></tr></thead>
+    <tbody>{% for e in items %}
+    <tr class="{{ 'inactive' if not e.is_active }}">
+      <td><a href="/admin/shtesat/{{ e.id }}"><strong>{{ e.name | tr }}</strong></a>{% if not e.is_active %} <span class="badge badge-completed">Joaktive</span>{% endif %}</td>
+      <td class="ref">{{ e.code }}</td><td>{{ e.price }} {{ currency }} {{ e.pricing | label }}</td>
+      <td>{{ (e.max_total ~ " " ~ currency) if e.max_total else "—" }}</td><td>{{ e.max_quantity }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">Ende s'ka shtesa.</p>{% endif %}
+</div>
+{% endblock %}

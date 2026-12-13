@@ -92,7 +92,9 @@ async def current_staff(request: Request, service: StaffServiceDep) -> Staff:
         sent = request.headers.get("X-CSRF-Token") or form_token
         if not hmac.compare_digest(sent, csrf_token(request)):
             raise CsrfError
-    request.state.staff = staff
+    # Për shabllonet: të dhëna të thjeshta, jo objekti i databazës. Pas një rollback-u
+    # (veprim i dështuar) objekti skadon dhe leximi i tij në shabllon do të dështonte.
+    request.state.staff_view = {"id": staff.id, "full_name": staff.full_name}
     return staff
 
 

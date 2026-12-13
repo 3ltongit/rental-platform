@@ -1,10 +1,8 @@
 """Paneli i adminit mbi Postgres: hyrja, sesionet, CSRF dhe veprimet."""
 
 import os
-import re
 import subprocess
 import sys
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
@@ -15,7 +13,10 @@ from rental.modules.staff.repository import StaffRepository
 from rental.modules.staff.service import StaffService
 from tests.db.conftest import (
     DB_URL,
+    PASSWORD,
     PROJECT_ROOT,
+    _csrf,
+    _staff,
     book,
     future,
     make_car,
@@ -25,35 +26,6 @@ from tests.db.conftest import (
 )
 
 pytestmark = pytest.mark.db
-
-PASSWORD = "fjalekalim-i-forte-123"
-
-
-async def _staff(app: FastAPI, email: str = "besa@kompania.al", name: str = "Besa Kola") -> int:
-    async with app.state.sessionmaker() as session, session.begin():
-        staff = await StaffService(StaffRepository(session)).create(email, name, PASSWORD)
-        return staff.id
-
-
-@pytest.fixture
-async def panel(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    """Klient i shfletuesit (pa çelës API), i loguar si punonjës."""
-    await _staff(app)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.post(
-            "/admin/hyrja",
-            data={"email": "Besa@Kompania.al", "password": PASSWORD, "next": "/admin"},
-        )
-        assert response.status_code == 303, response.text
-        yield client
-
-
-async def _csrf(client: AsyncClient) -> str:
-    page = await client.get("/admin")
-    match = re.search(r'"X-CSRF-Token": "([0-9a-f]+)"', page.text)
-    assert match, page.text
-    return match.group(1)
-
 
 # ---------------------------------------------------------------- Hyrja
 

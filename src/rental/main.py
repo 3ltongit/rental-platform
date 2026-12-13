@@ -19,6 +19,7 @@ from rental.modules.bookings import admin_web as bookings_admin_web
 from rental.modules.bookings import api as bookings_api
 from rental.modules.bookings import jobs as bookings_jobs
 from rental.modules.bookings import web as bookings_web
+from rental.modules.fleet import admin_web as fleet_admin_web
 from rental.modules.fleet import api as fleet_api
 from rental.modules.staff import web as staff_web
 from rental.modules.staff.auth import register_auth
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Paneli i adminit (login me llogari stafi).
     app.include_router(staff_web.router)
     app.include_router(bookings_admin_web.router)
+    app.include_router(fleet_admin_web.router)
 
     @app.get("/", include_in_schema=False)
     async def home() -> RedirectResponse:

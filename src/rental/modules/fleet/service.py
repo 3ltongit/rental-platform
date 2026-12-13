@@ -19,6 +19,7 @@ from rental.modules.fleet.schemas import (
 class CarRepositoryProtocol(Protocol):
     async def get(self, car_id: int) -> Car | None: ...
     async def list_active(self) -> Sequence[Car]: ...
+    async def list_all(self) -> Sequence[Car]: ...
     async def exists_plate(self, plate: str) -> bool: ...
     async def exists_vin(self, vin: str) -> bool: ...
     async def category_exists(self, category_id: int) -> bool: ...
@@ -32,6 +33,16 @@ class FleetService:
 
     async def list_cars(self) -> Sequence[Car]:
         return await self.repo.list_active()
+
+    async def list_all_cars(self) -> Sequence[Car]:
+        return await self.repo.list_all()
+
+    async def get_any_car(self, car_id: int) -> Car:
+        """Edhe e çaktivizuar (për panelin)."""
+        car = await self.repo.get(car_id)
+        if car is None:
+            raise NotFoundError("Makina nuk u gjet.")
+        return car
 
     async def get_car(self, car_id: int) -> Car:
         car = await self.repo.get(car_id)
@@ -100,6 +111,7 @@ class FleetService:
 class CategoryRepositoryProtocol(Protocol):
     async def get(self, category_id: int) -> CarCategory | None: ...
     async def list_active(self) -> Sequence[CarCategory]: ...
+    async def list_all(self) -> Sequence[CarCategory]: ...
     async def exists_slug(self, slug: str) -> bool: ...
     async def save(self, category: CarCategory) -> CarCategory: ...
 
@@ -110,6 +122,15 @@ class CategoryService:
 
     async def list_active(self) -> Sequence[CarCategory]:
         return await self.repo.list_active()
+
+    async def list_all(self) -> Sequence[CarCategory]:
+        return await self.repo.list_all()
+
+    async def get(self, category_id: int) -> CarCategory:
+        category = await self.repo.get(category_id)
+        if category is None:
+            raise NotFoundError("Kategoria nuk u gjet.")
+        return category
 
     async def create(self, data: CategoryCreate) -> CarCategory:
         if await self.repo.exists_slug(data.slug):
@@ -132,6 +153,7 @@ class CategoryService:
 class LocationRepositoryProtocol(Protocol):
     async def get(self, location_id: int) -> Location | None: ...
     async def list_active(self) -> Sequence[Location]: ...
+    async def list_all(self) -> Sequence[Location]: ...
     async def save(self, location: Location) -> Location: ...
 
 
@@ -141,6 +163,15 @@ class LocationService:
 
     async def list_active(self) -> Sequence[Location]:
         return await self.repo.list_active()
+
+    async def list_all(self) -> Sequence[Location]:
+        return await self.repo.list_all()
+
+    async def get(self, location_id: int) -> Location:
+        location = await self.repo.get(location_id)
+        if location is None:
+            raise NotFoundError("Pika nuk u gjet.")
+        return location
 
     async def create(self, data: LocationCreate) -> Location:
         return await self.repo.save(Location(**data.model_dump(), is_active=True))

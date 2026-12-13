@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% block title %}Kategoritë{% endblock %}
+{% block content %}
+{% include "admin/_fleet_tabs.html" %}
+<div class="page-head"><h1>Kategoritë</h1><a class="button" href="/admin/flota/kategorite/e-re">+ Shto kategori</a></div>
+<div class="card panel">
+  {% if items %}
+  <table class="table">
+    <thead><tr><th>Emri</th><th>Slug</th><th>Depozita</th><th>Shoferi</th><th>Renditja</th></tr></thead>
+    <tbody>{% for c in items %}
+    <tr class="{{ 'inactive' if not c.is_active }}">
+      <td><a href="/admin/flota/kategorite/{{ c.id }}"><strong>{{ c.name | tr }}</strong></a>{% if not c.is_active %} <span class="badge badge-completed">Joaktive</span>{% endif %}</td>
+      <td class="ref">{{ c.slug }}</td><td>{{ c.deposit }} {{ currency }}</td>
+      <td>{{ c.min_driver_age }}+ vjeç, {{ c.min_license_years }}+ vjet patentë</td><td>{{ c.sort_order }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">Ende s'ka kategori.</p>{% endif %}
+</div>
+{% endblock %}

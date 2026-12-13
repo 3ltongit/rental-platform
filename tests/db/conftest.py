@@ -6,6 +6,7 @@ duhet të jetë vetëm për teste: tabelat pastrohen para çdo testi.
 
 import io
 import os
+import re
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Iterator
@@ -23,6 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from rental.core.config import Settings
 from rental.core.database import Base
 from rental.main import create_app
+from rental.modules.staff.repository import StaffRepository
+from rental.modules.staff.service import StaffService
 
 DB_URL = os.environ.get("RENTAL_TEST_DATABASE_URL", "")
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -153,3 +156,34 @@ def jpeg_with_gps(width: int = 2400, height: int = 1600) -> bytes:
     out = io.BytesIO()
     Image.new("RGB", (width, height), "blue").save(out, format="JPEG", exif=exif)
     return out.getvalue()
+
+
+# ---------------------------------------------------------------- Paneli i adminit
+
+PASSWORD = "fjalekalim-i-forte-123"
+
+
+async def _staff(app: FastAPI, email: str = "besa@kompania.al", name: str = "Besa Kola") -> int:
+    async with app.state.sessionmaker() as session, session.begin():
+        staff = await StaffService(StaffRepository(session)).create(email, name, PASSWORD)
+        return staff.id
+
+
+@pytest.fixture
+async def panel(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """Klient i shfletuesit (pa çelës API), i loguar si punonjës."""
+    await _staff(app)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/admin/hyrja",
+            data={"email": "Besa@Kompania.al", "password": PASSWORD, "next": "/admin"},
+        )
+        assert response.status_code == 303, response.text
+        yield client
+
+
+async def _csrf(client: AsyncClient) -> str:
+    page = await client.get("/admin")
+    match = re.search(r'"X-CSRF-Token": "([0-9a-f]+)"', page.text)
+    assert match, page.text
+    return match.group(1)

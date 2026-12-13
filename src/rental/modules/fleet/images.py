@@ -1,5 +1,6 @@
 """Galeria e fotove të makinave."""
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from rental.core.exceptions import DomainError, NotFoundError
@@ -14,6 +15,7 @@ MAX_IMAGES_PER_CAR = 30
 class CarImageRepositoryProtocol(Protocol):
     async def car_exists(self, car_id: int) -> bool: ...
     async def count(self, car_id: int) -> int: ...
+    async def list_for_car(self, car_id: int) -> Sequence[CarImage]: ...
     async def get(self, car_id: int, image_id: int) -> CarImage | None: ...
     async def save(self, image: CarImage) -> CarImage: ...
     async def delete(self, image: CarImage) -> None: ...
@@ -64,6 +66,14 @@ class CarImageService:
         for field, value in data.changes().items():
             setattr(image, field, value)
         return await self.repo.save(image)
+
+    async def set_main(self, car_id: int, image_id: int) -> None:
+        """Foto e zgjedhur del e para; të tjerat ruajnë renditjen mes tyre."""
+        main = await self._get(car_id, image_id)
+        others = [i for i in await self.repo.list_for_car(car_id) if i.id != main.id]
+        for position, image in enumerate([main, *others]):
+            image.sort_order = position
+            await self.repo.save(image)
 
     async def delete(self, car_id: int, image_id: int) -> None:
         image = await self._get(car_id, image_id)

@@ -18,6 +18,19 @@
   {% endfor %}
 </div>
 
+{% if fleet_alerts %}
+<section id="flota" class="card panel">
+  <h2>Skadenca të flotës</h2>
+  <table class="table">
+    <tbody>{% for car, alerts in fleet_alerts %}
+    <tr>
+      <td><a href="/admin/flota/makina/{{ car.id }}"><strong>{{ car.brand }} {{ car.model }}</strong></a><br><small class="ref">{{ car.plate }}</small></td>
+      <td>{% for a in alerts %}<span class="badge {{ 'badge-cancelled' if a.overdue else 'badge-pending' }}">{{ a.text }}</span> {% endfor %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+
 {% for key, title, items, show, empty in sections %}
 {% if items or key != "overdue" %}
 <section id="{{ key }}" class="card panel">
