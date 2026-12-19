@@ -41,6 +41,8 @@ def test_valid_period_is_read_in_the_company_timezone() -> None:
         ("dje", "2027-06-05T10:00", "Datat nuk janë të vlefshme."),
         ("2027-06-05T10:00", "2027-06-02T10:00", "Koha e kthimit duhet të jetë pas"),
         ("2027-05-01T10:00", "2027-05-03T10:00", "nuk mund të jetë në të kaluarën"),
+        # Me offset: replace() do e ndërronte në heshtje në orën e Tiranës.
+        ("2027-06-02T10:00+05:00", "2027-06-05T10:00", "Datat nuk janë të vlefshme."),
     ],
 )
 def test_invalid_periods_explain_why(nga: str, deri: str, error: str) -> None:

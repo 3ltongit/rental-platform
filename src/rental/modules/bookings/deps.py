@@ -29,6 +29,7 @@ def get_booking_service(
         staff_emails=settings.staff_notify_emails,
         max_rental_days=settings.max_rental_days,
         max_advance_days=settings.max_booking_advance_days,
+        languages=settings.site_languages,
         discount=Discount.from_percent(
             settings.long_rental_discount_percent, settings.long_rental_discount_min_days
         ),

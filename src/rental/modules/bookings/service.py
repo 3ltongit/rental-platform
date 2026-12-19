@@ -106,6 +106,7 @@ class BookingService:
         max_rental_days: int = 90,
         max_advance_days: int = 365,
         discount: Discount,
+        languages: Sequence[str] = (),
     ) -> None:
         self.repo = repo
         # Modulet komunikojnë përmes shërbimeve, jo repository-ve.
@@ -115,6 +116,7 @@ class BookingService:
         self.staff_emails = staff_emails  # kush njoftohet për rezervimet e reja
         self.max_rental_days = max_rental_days
         self.discount = discount  # rregulli aktual; ngrihet te çdo rezervim i ri
+        self.languages = languages  # gjuhët e faqes; të tjerat (p.sh. "xx" nga API) injorohen
         self.max_advance = timedelta(days=max_advance_days)
 
     async def quote(
@@ -183,6 +185,10 @@ class BookingService:
         check_driver(
             car, data.driver.birth_date, data.driver.license_issued_on, data.pickup_at.date()
         )
+        if self.languages and data.customer.language not in self.languages:
+            # Gjuhë që faqja s'e ka: emailet do binin te parazgjedhja, por vlera e pavlefshme
+            # do mbetej e ruajtur te klienti dhe rezervimi.
+            data.customer.language = None
         customer = await self.customers.get_or_create(data.customer)
 
         booking = Booking(

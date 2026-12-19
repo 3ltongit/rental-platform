@@ -1,46 +1,97 @@
-{#- Ilustrimi i kopertinës: muzg, male, rrugë. Ngjyrat vijnë nga --color-primary i klientit
-    (SVG brenda faqes, që të lexojë variablat CSS). Zëvendësohet nga branding/static/cover.jpg. -#}
+{#- Ilustrimi i kopertinës: rruga drejt perëndimit, me një makinë në korsi. Ngjyrat vijnë nga
+    --color-primary i klientit (SVG brenda faqes, që të lexojë variablat CSS); përzihen me blu
+    të thellë dhe portokalli të ngrohtë, që qielli të mos dalë i turbullt me asnjë ngjyrë.
+    Zëvendësohet nga branding/static/cover.jpg. Gjeometria e rrugës: pika e zhdukjes (1100, 470),
+    poshtë qendra në 576 (pastaj e gjithë skena +80 djathtas): rruga vjen nga poshtë-majtas drejt diellit, djathtas tekstit. -#}
 <svg class="cover-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="cv-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" style="stop-color: #1c2030"/>
-      <stop offset=".55" style="stop-color: color-mix(in srgb, var(--color-primary) 45%, #1c2030)"/>
-      <stop offset="1" style="stop-color: color-mix(in srgb, var(--color-primary) 75%, #f6c9a0)"/>
+    <linearGradient id="cv-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="480">
+      <stop offset="0" style="stop-color: color-mix(in srgb, var(--color-primary) 14%, #0b0f1f)"/>
+      <stop offset=".5" style="stop-color: color-mix(in srgb, var(--color-primary) 38%, #24163a)"/>
+      <stop offset=".82" style="stop-color: color-mix(in srgb, var(--color-primary) 72%, #ff8a4c)"/>
+      <stop offset="1" style="stop-color: color-mix(in srgb, var(--color-primary) 30%, #ffd9a6)"/>
     </linearGradient>
-    <radialGradient id="cv-sun" cx=".5" cy=".5" r=".5">
-      <stop offset="0" style="stop-color: #fff3df"/>
-      <stop offset=".35" style="stop-color: color-mix(in srgb, var(--color-primary) 30%, #ffe2b8)"/>
-      <stop offset="1" style="stop-color: color-mix(in srgb, var(--color-primary) 60%, #ffe2b8); stop-opacity: 0"/>
+    <radialGradient id="cv-glow" cx="1100" cy="465" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" style="stop-color: #ffe7c2; stop-opacity: .9"/>
+      <stop offset=".25" style="stop-color: color-mix(in srgb, var(--color-primary) 40%, #ffb27a); stop-opacity: .45"/>
+      <stop offset="1" style="stop-color: color-mix(in srgb, var(--color-primary) 60%, #ff8a4c); stop-opacity: 0"/>
     </radialGradient>
-    <linearGradient id="cv-road" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" style="stop-color: #3a3d48"/>
-      <stop offset="1" style="stop-color: #22242c"/>
+    <linearGradient id="cv-sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color: #fff7e8"/>
+      <stop offset="1" style="stop-color: color-mix(in srgb, var(--color-primary) 35%, #ffc28a)"/>
     </linearGradient>
+    <linearGradient id="cv-ground" gradientUnits="userSpaceOnUse" x1="0" y1="460" x2="0" y2="720">
+      <stop offset="0" style="stop-color: color-mix(in srgb, var(--color-primary) 22%, #2a1d33)"/>
+      <stop offset="1" style="stop-color: color-mix(in srgb, var(--color-primary) 8%, #0d0b14)"/>
+    </linearGradient>
+    <linearGradient id="cv-road" gradientUnits="userSpaceOnUse" x1="0" y1="470" x2="0" y2="720">
+      <stop offset="0" style="stop-color: color-mix(in srgb, var(--color-primary) 30%, #7a6a78)"/>
+      <stop offset=".35" style="stop-color: #3a3442"/>
+      <stop offset="1" style="stop-color: #1f1c26"/>
+    </linearGradient>
+    <linearGradient id="cv-window" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color: color-mix(in srgb, var(--color-primary) 55%, #ffb27a)"/>
+      <stop offset="1" style="stop-color: #1a1622"/>
+    </linearGradient>
+    <radialGradient id="cv-tail" cx=".5" cy=".5" r=".5">
+      <stop offset="0" style="stop-color: #ff5a43; stop-opacity: .75"/>
+      <stop offset="1" style="stop-color: #ff5a43; stop-opacity: 0"/>
+    </radialGradient>
   </defs>
 
+  {# Qielli, yjet dhe drita e perëndimit #}
   <rect width="1600" height="720" fill="url(#cv-sky)"/>
-  {# Dielli lart djathtas: mbi kutinë e kërkimit, i dukshëm në çdo madhësi ekrani #}
-  <circle cx="1500" cy="270" r="190" fill="url(#cv-sun)" opacity=".7"/>
-  <circle cx="1500" cy="270" r="44" style="fill: #fff1dc" opacity=".95"/>
+  <g style="fill: #fff">
+    <circle cx="140" cy="70" r="1.6" opacity=".7"/><circle cx="300" cy="140" r="1.1" opacity=".5"/>
+    <circle cx="470" cy="60" r="1.4" opacity=".6"/><circle cx="640" cy="120" r="1" opacity=".45"/>
+    <circle cx="820" cy="48" r="1.5" opacity=".6"/><circle cx="980" cy="110" r="1.1" opacity=".4"/>
+    <circle cx="1240" cy="70" r="1.3" opacity=".45"/><circle cx="1460" cy="40" r="1.6" opacity=".55"/>
+    <circle cx="90" cy="210" r="1" opacity=".35"/><circle cx="560" cy="200" r="1.2" opacity=".35"/>
+  </g>
+  <g transform="translate(80 0)">
+    <circle class="cover-glow" cx="1100" cy="465" r="520" fill="url(#cv-glow)"/>
+    <circle cx="1100" cy="470" r="92" fill="url(#cv-sun)"/>
+  </g>
 
-  {# Malet: shtresa nga larg (të çelëta) te afër (të errëta) #}
-  <path d="M0 470 L120 395 L230 440 L360 330 L480 420 L610 350 L740 430 L860 360 L990 445 L1120 380 L1250 450 L1380 370 L1500 430 L1600 390 V720 H0Z"
-        style="fill: color-mix(in srgb, var(--color-primary) 35%, #5b5f74)" opacity=".55"/>
-  <path d="M0 520 L150 440 L300 505 L430 430 L590 520 L720 455 L860 535 L1010 450 L1160 530 L1300 465 L1450 540 L1600 470 V720 H0Z"
-        style="fill: color-mix(in srgb, var(--color-primary) 25%, #3b3e4d)" opacity=".8"/>
-  <path d="M0 600 C180 560 300 545 470 575 C640 605 760 560 930 565 C1110 570 1240 610 1400 590 C1500 578 1560 585 1600 590 V720 H0Z"
-        style="fill: color-mix(in srgb, var(--color-primary) 18%, #262833)"/>
+  {# Malet: larg (të ndriçuara nga perëndimi), pastaj kodrat; një luginë te dielli #}
+  <path d="M0 430 C120 380 220 360 330 395 C430 425 520 350 640 365 C760 380 820 420 900 434 C1000 446 1100 454 1180 458 C1240 452 1280 425 1360 396 C1410 366 1500 380 1600 400 V480 H0Z"
+        style="fill: color-mix(in srgb, var(--color-primary) 42%, #6a4c74)" opacity=".7"/>
+  <path d="M0 468 C140 446 260 432 390 450 C520 468 620 452 760 460 C900 468 1000 466 1100 467 C1220 466 1320 444 1450 440 C1520 438 1570 446 1600 452 V490 H0Z"
+        style="fill: color-mix(in srgb, var(--color-primary) 26%, #3a2846)"/>
 
-  {# Rruga gjarpëron drejt horizontit #}
-  <path d="M520 720 C640 660 760 640 880 625 C960 615 1010 600 1060 588 L1078 588 C1040 604 990 622 925 640 C820 668 760 690 760 720Z"
-        fill="url(#cv-road)"/>
-  <path d="M640 720 C720 680 820 652 900 634 C960 621 1010 607 1068 590"
-        fill="none" stroke="#f3d9a6" stroke-width="4" stroke-dasharray="22 18" opacity=".7"/>
+  {# Toka dhe dritat e një qyteti në horizont #}
+  <rect y="466" width="1600" height="254" fill="url(#cv-ground)"/>
+  <g style="fill: #ffd59a" opacity=".75">
+    <circle cx="180" cy="471" r="1.4"/><circle cx="214" cy="472" r="1.1"/><circle cx="246" cy="470" r="1.6"/>
+    <circle cx="300" cy="472" r="1.2"/><circle cx="340" cy="471" r="1.5"/><circle cx="1380" cy="471" r="1.3"/>
+    <circle cx="1420" cy="472" r="1.1"/><circle cx="1470" cy="470" r="1.5"/>
+  </g>
 
-  {# Pak yje #}
-  <g style="fill: #fff" opacity=".55">
-    <circle cx="180" cy="90" r="1.6"/><circle cx="330" cy="150" r="1.2"/><circle cx="520" cy="70" r="1.8"/>
-    <circle cx="700" cy="130" r="1.2"/><circle cx="880" cy="60" r="1.5"/><circle cx="1320" cy="110" r="1.3"/>
-    <circle cx="1480" cy="60" r="1.7"/><circle cx="1010" cy="160" r="1.1"/>
+  {# Skena kryesore e zhvendosur djathtas (larg tekstit): dielli, rruga, makina #}
+  <g transform="translate(80 0)">
+    {# Rruga në perspektivë: buzët dhe shiritat e mesit (zmadhohen afër shikuesit) #}
+    <path d="M1094 470L1106 470L916 720L236 720Z" fill="url(#cv-road)"/>
+    <path d="M1094 470L236 720M1106 470L916 720" fill="none" stroke="#f1dcc0" stroke-width="2.5" opacity=".35"/>
+    <path d="M1068 485L1069 485L1065 487L1063 487ZM1057 490L1060 490L1055 492L1052 492ZM1046 495L1049 495L1043 498L1040 498ZM1032 501L1036 501L1029 505L1025 505ZM1017 509L1021 509L1013 512L1009 512ZM999 517L1004 517L995 521L990 521ZM978 527L984 527L974 532L968 532ZM955 538L962 538L950 543L943 543ZM928 550L936 550L922 557L914 557ZM897 565L906 565L891 572L880 572ZM861 581L872 581L854 590L842 590ZM820 601L833 601L812 611L798 611ZM772 623L787 623L763 634L747 634ZM718 648L735 648L708 662L689 662ZM655 677L675 677L644 693L622 693ZM583 711L607 711L570 729L545 729Z"
+          style="fill: #f6dfb6" opacity=".8"/>
+
+    {# Makina në korsinë e djathtë, parë nga pas: drejt perëndimit #}
+    <g transform="translate(800 702)">
+      <ellipse cx="0" cy="2" rx="104" ry="13" fill="#000" opacity=".45"/>
+      <ellipse class="cover-tail" cx="-60" cy="-47" rx="60" ry="26" fill="url(#cv-tail)"/>
+      <ellipse class="cover-tail" cx="60" cy="-47" rx="60" ry="26" fill="url(#cv-tail)"/>
+      <rect x="-80" y="-24" width="28" height="26" rx="6" fill="#0b0a10"/>
+      <rect x="52" y="-24" width="28" height="26" rx="6" fill="#0b0a10"/>
+      <path d="M-60 -62 L-47 -106 Q-44 -114 -35 -114 L35 -114 Q44 -114 47 -106 L60 -62 Z"
+            style="fill: color-mix(in srgb, var(--color-primary) 28%, #24202c)"/>
+      <path d="M-49 -68 L-38 -102 Q-36 -107 -30 -107 L30 -107 Q36 -107 38 -102 L49 -68 Z" fill="url(#cv-window)" opacity=".92"/>
+      <rect x="-88" y="-66" width="176" height="48" rx="16"
+            style="fill: color-mix(in srgb, var(--color-primary) 34%, #1c1922)"/>
+      <rect x="-88" y="-66" width="176" height="6" rx="3" fill="#fff" opacity=".08"/>
+      <rect x="-81" y="-55" width="40" height="11" rx="5.5" fill="#ff4a38"/>
+      <rect x="41" y="-55" width="40" height="11" rx="5.5" fill="#ff4a38"/>
+      <rect x="-19" y="-42" width="38" height="12" rx="2.5" fill="#ece6da" opacity=".88"/>
+      <rect x="-88" y="-24" width="176" height="7" rx="3.5" fill="#0f0d14" opacity=".9"/>
+    </g>
   </g>
 </svg>

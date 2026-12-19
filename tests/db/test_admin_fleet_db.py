@@ -167,7 +167,10 @@ async def test_photos_upload_main_and_delete(panel: AsyncClient, api: AsyncClien
         data={"csrf_token": token},
         files={"file": ("f.jpg", b"<svg/>", "image/jpeg")},
     )
-    assert bad.status_code == 303 and "foto_gabim" in bad.headers["location"]
+    # Gabimi shfaqet në faqe, jo në URL (një lidhje s'mund të injektojë tekst në panel).
+    assert bad.status_code == 400 and "Lejohen vetëm foto JPEG, PNG ose WebP" in bad.text
+    forged = await panel.get(f"/admin/flota/makina/{car_id}?foto_gabim=Thirr+numrin+X")
+    assert "Thirr numrin X" not in forged.text
 
 
 async def test_extras_create_and_edit(panel: AsyncClient, api: AsyncClient) -> None:

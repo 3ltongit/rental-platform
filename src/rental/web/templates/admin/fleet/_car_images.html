@@ -1,6 +1,6 @@
 <section id="fotot" class="card panel photos">
   <h2>Fotot</h2>
-  {% if request.query_params.get("foto_gabim") %}<div class="alert alert-error" role="alert">{{ request.query_params.get("foto_gabim") }}</div>{% endif %}
+  {% if photo_error %}<div class="alert alert-error" role="alert">{{ photo_error }}</div>{% endif %}
   {% if car.images %}
   <ul class="photo-grid">
     {% for img in car.images %}

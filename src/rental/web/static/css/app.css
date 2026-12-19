@@ -400,17 +400,13 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 
 /* ------------------------------------------------------------ Faqja kryesore */
 
-.hero-home { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 2.5rem; align-items: center; }
-@media (max-width: 860px) { .hero-home { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
-.hero-home h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.2rem); line-height: 1.08; letter-spacing: -.025em; margin-bottom: 1rem; }
-.hero-home .accent { color: var(--color-primary); }
-.hero-home .lead { font-size: 1.15rem; color: var(--color-muted); max-width: 44ch; margin: 0 0 1.5rem; }
+/* Teksti i kopertinës: majtas, mbi pjesën më të errët të qiellit (stilet te "Kopertina"). */
+.hero-home { max-width: 760px; }
+.hero-home h1 { font-size: clamp(2.2rem, 1.3rem + 3.6vw, 3.9rem); line-height: 1.04; letter-spacing: -.03em; margin-bottom: 1rem; max-width: 15ch; }
+.hero-home .accent { color: var(--primary-ink); }
+.hero-home .lead { font-size: clamp(1.05rem, 1rem + .3vw, 1.2rem); color: var(--color-muted); max-width: 46ch; margin: 0 0 1.75rem; }
 .trust { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .trust li { display: inline-flex; align-items: center; gap: .4rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 999px; padding: .4rem .9rem; font-size: .92rem; }
-.hero-search { display: grid; gap: .9rem; }
-.hero-search-title { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1.15rem; margin: 0; }
-.hero-search-title .icon { color: var(--primary-ink); }
-.hero-search .small { font-size: .85rem; margin: 0; text-align: center; }
 
 .home-section { margin-top: clamp(2.5rem, 6vw, 4rem); }
 /* Titujt e seksioneve: në qendër, me një fjali hyrëse */
@@ -506,21 +502,69 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
   margin-top: calc(-1 * clamp(1.25rem, 3vw, 2.5rem));  /* ngjitur me kokën e faqes */
   color: #fff;
 }
-.cover-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #1c2030; }
+.cover-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #120f1c; }
 .cover-bg img, .cover-bg .cover-art { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Foto e klientit: hije majtas që titulli të lexohet mbi çdo foto */
-.cover-bg:has(img)::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgb(15 14 20 / .78) 0%, rgb(15 14 20 / .45) 55%, rgb(15 14 20 / .15) 100%);
+/* Hije majtas, që titulli të lexohet mbi çdo foto (dhe mbi ilustrim, më e lehtë). */
+.cover-bg::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgb(10 8 18 / .55) 0%, rgb(10 8 18 / .25) 45%, transparent 70%);
 }
-.cover-inner { max-width: 1160px; margin: 0 auto; padding: clamp(3rem, 8vw, 6.5rem) clamp(1rem, 4vw, 2.5rem) clamp(3.5rem, 9vw, 7rem); }
-.cover h1 { color: #fff; text-shadow: 0 2px 24px rgb(0 0 0 / .25); }
-.cover .accent { color: color-mix(in srgb, var(--color-primary) 45%, #ffe7c7); }
-.cover .lead { color: rgb(255 255 255 / .82); }
-.cover .trust li { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .25); color: #fff; backdrop-filter: blur(6px); }
-.cover .hero-search { color: var(--color-text); box-shadow: 0 20px 50px rgb(10 8 6 / .35); }
-@media (max-width: 860px) {
-  .cover-inner { padding-top: 2.25rem; padding-bottom: 2.5rem; }
-  /* Në celular kutia e kërkimit del poshtë tekstit: pjesa e poshtme e ilustrimit (rruga) mbetet e dukshme */
-  .cover .hero-text { text-align: left; }
+.cover-bg:has(img)::after {
+  background: linear-gradient(90deg, rgb(10 8 18 / .8) 0%, rgb(10 8 18 / .5) 55%, rgb(10 8 18 / .15) 100%);
+}
+.cover-inner {
+  max-width: 1160px; margin: 0 auto; min-height: clamp(560px, 72vh, 700px);
+  display: flex; align-items: center;
+  padding: clamp(3rem, 7vw, 5.5rem) clamp(1rem, 4vw, 2.5rem) clamp(4rem, 9vw, 7rem);
+}
+.cover h1 { color: #fff; text-shadow: 0 2px 30px rgb(0 0 0 / .3); }
+/* Fjalët e theksuara: ngjyra e klientit, e ndriçuar që të dalë mbi qiellin e errët. */
+.cover .accent { color: color-mix(in srgb, var(--color-primary) 40%, #ffe2bd); }
+.cover .lead { color: rgb(255 255 255 / .85); }
+
+/* Kërkimi: një shirit i bardhë me dy fusha dhe butonin. */
+.hero-search {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: stretch;
+  max-width: 740px; padding: .45rem; border-radius: 1.4rem; color: var(--color-text);
+  background: var(--color-surface); box-shadow: 0 24px 60px rgb(8 6 14 / .45), 0 0 0 1px rgb(255 255 255 / .08);
+}
+.hero-field { gap: .1rem; padding: .55rem .85rem .5rem; border-radius: 1rem; font-size: .78rem; font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: .05em; transition: background .15s; cursor: pointer; }
+.hero-field + .hero-field { position: relative; }
+.hero-field + .hero-field::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; border-left: 1px solid var(--color-border); }
+.hero-field:hover, .hero-field:focus-within { background: var(--primary-softer); }
+.hero-field span { display: inline-flex; align-items: center; gap: .35rem; }
+.hero-field .icon { color: var(--primary-ink); }
+.hero-field input {
+  padding: .1rem 0; border: 0; background: transparent; box-shadow: none;
+  font-size: .92rem; font-weight: 600; color: var(--color-text); text-transform: none; letter-spacing: 0;
+}
+.hero-field input:focus { box-shadow: none; }
+.hero-search button { border-radius: 1rem; padding-inline: 1.25rem; font-size: 1rem; white-space: nowrap; }
+.hero-search button .icon { transition: transform .2s var(--ease-out); }
+.hero-search button:hover .icon { transform: translateX(3px); }
+.hero-note { margin: .75rem 0 1.5rem .5rem; font-size: .88rem; color: rgb(255 255 255 / .7); }
+.cover .trust li { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .22); color: #fff; backdrop-filter: blur(8px); }
+.cover .trust .icon { color: color-mix(in srgb, var(--color-primary) 35%, #ffe2bd); }
+
+/* Lëvizje e lehtë: drita e perëndimit "merr frymë", dritat e makinës ndriçojnë. */
+@media (prefers-reduced-motion: no-preference) {
+  .cover-glow { animation: cover-glow 7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .cover-tail { animation: cover-tail 3.5s ease-in-out infinite alternate; }
+  @keyframes cover-glow { from { opacity: .85; transform: scale(1); } to { opacity: 1; transform: scale(1.05); } }
+  @keyframes cover-tail { from { opacity: .55; } to { opacity: 1; } }
+  .hero-home > * { animation: cover-in .7s var(--ease-out) both; }
+  .hero-home > :nth-child(2) { animation-delay: .06s; }
+  .hero-home > :nth-child(3) { animation-delay: .12s; }
+  .hero-home > :nth-child(n+4) { animation-delay: .18s; }
+  @keyframes cover-in { from { opacity: 0; transform: translateY(12px); } }
+}
+
+/* Tablet dhe celular: fushat njëra nën tjetrën (kutia s'mbulon diellin); poshtë mbetet
+   hapësirë për rrugën dhe makinën. */
+@media (max-width: 1023px) {
+  .cover-inner { min-height: 0; align-items: flex-start; padding-top: clamp(2.25rem, 6vw, 4rem); padding-bottom: 11rem; }
+  .hero-search { grid-template-columns: minmax(0, 1fr); gap: .25rem; padding: .5rem; max-width: 520px; }
+  .hero-field + .hero-field::before { left: 1rem; right: 1rem; top: 0; bottom: auto; border-left: 0; border-top: 1px solid var(--color-border); }
+  .hero-search button { padding-block: .9rem; margin-top: .25rem; }
+  .hero-note { margin-left: .25rem; }
 }

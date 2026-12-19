@@ -56,7 +56,7 @@ class FakeBookingRepository:
         return booking
 
 
-def _service(repo: FakeBookingRepository) -> BookingService:
+def _service(repo: FakeBookingRepository, languages: tuple[str, ...] = ()) -> BookingService:
     cars = FakeCarRepository()
     category = CarCategory(
         name={"sq": "Ekonomike"},
@@ -86,6 +86,7 @@ def _service(repo: FakeBookingRepository) -> BookingService:
         customers,
         "EUR",
         discount=Discount(rate=Decimal("0.10"), min_days=7),
+        languages=languages,
     )
 
 
@@ -310,3 +311,14 @@ async def test_strangers_booking_does_not_overwrite_existing_customer() -> None:
 async def test_booking_freezes_the_discount_rule() -> None:
     booking = await _service(FakeBookingRepository()).create_booking(_data(), source=WEB, now=NOW)
     assert (booking.discount_rate, booking.discount_min_days) == (Decimal("0.10"), 7)
+
+
+async def test_unsupported_language_falls_back_to_the_default() -> None:
+    """Një gjuhë që faqja s'e ka (p.sh. "xx" nga API-ja) s'ruhet te klienti dhe rezervimi."""
+    data = _data()
+    data.customer.language = "xx"
+    service = _service(FakeBookingRepository(), languages=("sq", "en"))
+    booking = await service.create_booking(data, source=WEB, now=NOW)
+    customer = await service.customers.repo.get_by_email("arta@example.com")
+    assert customer is not None
+    assert (booking.language, customer.language, booking.emails[0].language) == ("sq", "sq", "sq")

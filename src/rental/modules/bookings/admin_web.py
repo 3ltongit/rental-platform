@@ -77,10 +77,14 @@ def _local_input(value: datetime, tz: ZoneInfo) -> str:
 
 
 def _parse_local(value: str, tz: ZoneInfo) -> datetime | None:
+    """Si te faqja publike: vlerat me offset refuzohen (replace() do e ndryshonte orën)."""
     try:
-        return datetime.fromisoformat(value).replace(tzinfo=tz) if value else None
+        parsed = datetime.fromisoformat(value) if value else None
     except ValueError:
         return None
+    if parsed is None or parsed.tzinfo is not None:
+        return None
+    return parsed.replace(tzinfo=tz)
 
 
 # ---------------------------------------------------------------- Paneli i ditës

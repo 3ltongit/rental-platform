@@ -94,19 +94,26 @@ def _tz(request: Request) -> ZoneInfo:
     return tz
 
 
-def _parse_local(value: str, tz: ZoneInfo) -> datetime:
-    """'2027-06-01T10:00' nga <input type=datetime-local> -> kohë me zonë."""
-    return datetime.fromisoformat(value).replace(tzinfo=tz)
+def _parse_local(value: str, tz: ZoneInfo) -> datetime | None:
+    """'2027-06-01T10:00' nga <input type=datetime-local> -> kohë me zonë; None nëse s'lexohet.
+
+    Një vlerë me offset (p.sh. "+05:00") s'vjen nga formulari; me replace() offset-i do
+    zëvendësohej në heshtje dhe ora do ndryshonte kuptim, ndaj refuzohet.
+    """
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=tz) if parsed.tzinfo is None else None
 
 
 def _period(nga: str, deri: str, tz: ZoneInfo, now: datetime) -> Period:
     period = Period(nga=nga, deri=deri)
     if not nga or not deri:
         return period
-    try:
-        period.pickup_at = _parse_local(nga, tz)
-        period.return_at = _parse_local(deri, tz)
-    except ValueError:
+    period.pickup_at = _parse_local(nga, tz)
+    period.return_at = _parse_local(deri, tz)
+    if period.pickup_at is None or period.return_at is None:
         period.error = "Datat nuk janë të vlefshme."
         return period
     if period.return_at <= period.pickup_at:
