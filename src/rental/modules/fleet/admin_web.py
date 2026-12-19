@@ -251,7 +251,14 @@ async def create_car(
     )
 
 
-def _car_page(request: Request, car: Any, options: dict[str, Any], **kwargs: Any) -> HTMLResponse:
+def _car_page(
+    request: Request,
+    car: Any,
+    options: dict[str, Any],
+    *,
+    photo_error: str | None = None,
+    **kwargs: Any,
+) -> HTMLResponse:
     fields = _with_active(CAR_FIELDS)
     return form_page(
         request,
@@ -264,6 +271,7 @@ def _car_page(request: Request, car: Any, options: dict[str, Any], **kwargs: Any
             "car": car,
             "alerts": car_alerts(car, _today(request)),
             "after_form": "admin/fleet/_car_images.html",
+            "photo_error": photo_error,  # ngarkimi i fotos dështoi (shih upload_car_photo)
         },
         **kwargs,
     )
@@ -322,19 +330,32 @@ async def upload_car_photo(
     car_id: int,
     images: CarImageServiceDep,
     session: SessionDep,
+    fleet: FleetServiceDep,
+    categories: CategoryServiceDep,
+    locations: LocationServiceDep,
     file: UploadFile = File(...),
 ) -> Response:
-    target = f"/admin/flota/makina/{car_id}#fotot"
     try:
         data, _ = await read_image(file, request.app.state.settings.max_upload_mb * 1_000_000)
         await images.add(car_id, await process_image_async(data), alt=None, sort_order=None)
     except DomainError as exc:
         await session.rollback()
-        return RedirectResponse(
-            f"/admin/flota/makina/{car_id}?foto_gabim={exc.message}#fotot",
-            status_code=status.HTTP_303_SEE_OTHER,
+        # Faqja shfaqet direkt me gabimin. Më parë mesazhi kalonte në URL (?foto_gabim=...),
+        # kështu që kushdo mund të ndërtonte një lidhje që shfaqte tekst arbitrar në panel.
+        car = await fleet.get_any_car(car_id)
+        options = await _car_options(categories, locations)
+        values = values_from(_with_active(CAR_FIELDS), car)
+        return _car_page(
+            request,
+            car,
+            options,
+            values=values,
+            photo_error=exc.message,
+            status_code=exc.status_code,
         )
-    return RedirectResponse(target, status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        f"/admin/flota/makina/{car_id}#fotot", status_code=status.HTTP_303_SEE_OTHER
+    )
 
 
 @router.post("/makina/{car_id}/fotot/{image_id}/kryesore")

@@ -11,24 +11,28 @@
   </div>
   <div class="cover-inner">
     <div class="hero-home">
-      <div class="hero-text">
-        <h1>{{ _("Makina me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
-        <p class="lead">{{ _(tagline) }}</p>
-        {% if car_count %}
-        <ul class="trust">
-          <li>{{ icon("check") }}{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
-          {% if min_price %}<li>{{ icon("tag") }}{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
-          <li>{{ icon("wallet") }}{{ _("Pagesa në marrje") }}</li>
-        </ul>
-        {% endif %}
-      </div>
-      <form class="hero-search card" action="{{ url('/makinat') }}" method="get">
-        <p class="hero-search-title">{{ icon("calendar") }} {{ _("Gjeni makinën tuaj") }}</p>
-        <label>{{ _("Marrja") }} <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
-        <label>{{ _("Kthimi") }} <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
-        <button type="submit">{{ _("Shiko makinat e lira") }}</button>
-        <p class="muted small">{{ _("Shihni çmimin total para se të rezervoni.") }}</p>
+      <h1>{{ _("Makina me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
+      <p class="lead">{{ _(tagline) }}</p>
+      {# Shirit horizontal (desktop): skena (dielli, rruga, makina) mbetet e dukshme djathtas. #}
+      <form class="hero-search" action="{{ url('/makinat') }}" method="get" aria-label="{{ _('Gjeni makinën tuaj') }}">
+        <label class="hero-field">
+          <span>{{ icon("calendar") }} {{ _("Marrja") }}</span>
+          <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required>
+        </label>
+        <label class="hero-field">
+          <span>{{ icon("calendar") }} {{ _("Kthimi") }}</span>
+          <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required>
+        </label>
+        <button type="submit">{{ _("Shiko makinat e lira") }} {{ icon("arrow-right") }}</button>
       </form>
+      <p class="hero-note">{{ _("Shihni çmimin total para se të rezervoni.") }}</p>
+      {% if car_count %}
+      <ul class="trust">
+        <li>{{ icon("check") }}{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
+        {% if min_price %}<li>{{ icon("tag") }}{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
+        <li>{{ icon("wallet") }}{{ _("Pagesa në marrje") }}</li>
+      </ul>
+      {% endif %}
     </div>
   </div>
 </section>
