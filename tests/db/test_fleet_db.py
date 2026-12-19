@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from PIL import Image
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.db.conftest import jpeg_with_gps, make_car, make_category, make_location, ok
 
@@ -105,3 +106,30 @@ async def test_image_upload_is_processed_served_and_deleted(api: AsyncClient, ap
     assert response.status_code == 204
     assert not (media_dir / image["path"]).exists()
     assert ok(await api.get(f"/api/v1/cars/{car_id}"))["images"] == []
+
+
+async def test_failed_commit_keeps_the_photo_files(
+    api: AsyncClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Skedarët fshihen pas commit-it: kur ai dështon, foto mbetet e plotë në galeri."""
+    car_id = await make_car(api, await make_category(api), "AA123BB")
+    image = ok(
+        await api.post(
+            f"/api/v1/cars/{car_id}/images",
+            files={"file": ("foto.jpg", jpeg_with_gps(), "image/jpeg")},
+        ),
+        201,
+    )
+
+    async def broken_commit(self: AsyncSession) -> None:
+        raise RuntimeError("databaza ra")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AsyncSession, "commit", broken_commit)
+        with pytest.raises(RuntimeError, match="databaza ra"):
+            await api.delete(f"/api/v1/cars/{car_id}/images/{image['id']}")
+
+    media_dir: Path = app.state.settings.media_dir
+    assert (media_dir / image["path"]).exists()
+    assert (media_dir / image["thumb_path"]).exists()
+    assert [i["id"] for i in ok(await api.get(f"/api/v1/cars/{car_id}"))["images"]] == [image["id"]]

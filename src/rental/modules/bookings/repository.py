@@ -111,15 +111,16 @@ class BookingRepository:
             if value is not None:
                 query = query.where(column >= value if op == "ge" else column < value)
         if filters.q:
-            pattern = f"%{filters.q.strip()}%"
+            pattern = f"%{_escape_like(filters.q.strip())}%"
+            columns = (
+                Booking.reference,
+                Booking.driver_name,
+                Booking.contact_name,
+                Customer.email,
+                Customer.full_name,
+            )
             query = query.join(Customer, Customer.id == Booking.customer_id).where(
-                or_(
-                    Booking.reference.ilike(pattern),
-                    Booking.driver_name.ilike(pattern),
-                    Booking.contact_name.ilike(pattern),
-                    Customer.email.ilike(pattern),
-                    Customer.full_name.ilike(pattern),
-                )
+                or_(*(column.ilike(pattern, escape="\\") for column in columns))
             )
         return query
 
@@ -205,6 +206,11 @@ class BookingRepository:
             _raise_if_overlap(exc)
             raise
         return booking
+
+
+def _escape_like(text: str) -> str:
+    """Teksti i kërkimit fjalë për fjalë: "%" dhe "_" s'janë shenja zëvendësimi."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _occupying(start: datetime, end: datetime) -> ColumnElement[bool]:

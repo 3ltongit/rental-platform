@@ -61,7 +61,7 @@ async def _run(args: argparse.Namespace) -> None:
         await engine.dispose()
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m rental.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("create-staff", help="krijo një llogari për panelin")
@@ -78,8 +78,11 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument(
             "--password-stdin", action="store_true", help="lexo fjalëkalimin nga stdin"
         )
+    return parser
 
-    args = parser.parse_args(argv)
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         asyncio.run(_run(args))
     except DomainError as exc:

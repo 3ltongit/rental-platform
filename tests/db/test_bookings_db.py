@@ -331,6 +331,19 @@ async def test_admin_list_filters(api: AsyncClient) -> None:
 # ---------------------------------------------------------------- Ndryshimet e rezervimit
 
 
+async def test_search_treats_wildcards_literally(api: AsyncClient) -> None:
+    car_id = await _car(api)
+    ok(await book(api, car_id, future(0), 1, email="ana_k@example.com"), 201)
+    ok(await book(api, car_id, future(5), 1, email="anaxk@example.com"), 201)
+
+    async def total(q: str) -> int:
+        return int(ok(await api.get("/api/v1/bookings", params={"q": q}))["total"])
+
+    assert await total("%%") == 0  # më parë: të gjitha rezervimet
+    assert await total("ana_k") == 1  # "_" s'përputhet me "x"
+    assert await total("ana") == 2
+
+
 async def test_reschedule_within_own_period_and_conflict(api: AsyncClient) -> None:
     car_id = await _car(api)
     first = ok(await book(api, car_id, future(0), 3), 201)

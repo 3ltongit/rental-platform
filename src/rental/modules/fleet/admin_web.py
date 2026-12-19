@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from rental.core.database import SessionDep
@@ -346,8 +346,11 @@ async def main_car_photo(car_id: int, image_id: int, images: CarImageServiceDep)
 
 
 @router.post("/makina/{car_id}/fotot/{image_id}/fshi")
-async def delete_car_photo(car_id: int, image_id: int, images: CarImageServiceDep) -> Response:
-    await images.delete(car_id, image_id)
+async def delete_car_photo(
+    car_id: int, image_id: int, images: CarImageServiceDep, background: BackgroundTasks
+) -> Response:
+    # Skedarët fshihen pasi të jetë dërguar përgjigjja, pra pas commit-it.
+    background.add_task(images.delete_files, await images.delete(car_id, image_id))
     return RedirectResponse(
         f"/admin/flota/makina/{car_id}#fotot", status_code=status.HTTP_303_SEE_OTHER
     )
