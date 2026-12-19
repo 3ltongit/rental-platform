@@ -1,7 +1,7 @@
 """Faqet publike të rezervimit (HTML + HTMX) mbi Postgres."""
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -322,3 +322,49 @@ async def test_pages_use_versioned_assets_and_one_description(api: AsyncClient) 
     home = (await api.get("/")).text
     assert 'property="og:type" content="website"' in home
     assert "&#x1F4CD;" not in page and "📍" not in page  # ikonat janë SVG, jo emoji
+
+
+# ---------------------------------------------------------------- Rastet kufitare të faqeve
+
+
+async def test_car_and_booking_pages_keep_the_chosen_dates(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB")
+    start = future(5)
+    dates = {"nga": _local(start), "deri": _local(start + timedelta(days=2))}
+    car_page = await api.get(f"/makinat/{car_id}-toyota-yaris", params=dates)
+    booking_page = await api.get(f"/rezervo/{car_id}", params=dates)
+    for page in (car_page, booking_page):
+        assert page.status_code == 200
+        assert f'value="{dates["nga"]}"' in page.text and f'value="{dates["deri"]}"' in page.text
+
+
+async def test_quote_and_submit_report_invalid_dates(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB")
+    start = future(0)
+    backwards = {"nga": _local(start), "deri": _local(start - timedelta(days=1))}
+    quote = await api.post(f"/rezervo/{car_id}/cmimi", data=backwards, headers=HTMX)
+    assert quote.status_code == 200 and "pas kohës së marrjes" in quote.text
+
+    submit = await api.post(f"/rezervo/{car_id}", data=_form(car_id, **backwards), headers=HTMX)
+    assert submit.status_code == 422 and "pas kohës së marrjes" in submit.text
+    assert ok(await api.get("/api/v1/bookings"))["total"] == 0
+
+
+async def test_search_rejects_unreadable_and_past_dates(api: AsyncClient) -> None:
+    await make_car(api, await make_category(api), "AA123BB")
+    unreadable = await api.get("/makinat", params={"nga": "dje", "deri": "nesër"}, headers=HTMX)
+    assert "Datat nuk janë të vlefshme" in unreadable.text
+    past = datetime.now(UTC) - timedelta(days=3)
+    params = {"nga": _local(past), "deri": _local(past + timedelta(days=1))}
+    page = await api.get("/makinat", params=params, headers=HTMX)
+    assert "në të kaluarën" in page.text
+
+
+async def test_home_hides_categories_whose_cars_are_all_inactive(api: AsyncClient) -> None:
+    await make_car(api, await make_category(api, "ekonomike"), "AA123BB")
+    await make_car(api, await make_category(api, "suv"), "BB456CC", brand="Hyundai")
+    hidden = await make_car(api, await make_category(api, "luksoze"), "CC789DD", brand="BMW")
+    ok(await api.patch(f"/api/v1/cars/{hidden}", json={"is_active": False}))
+    page = (await api.get("/")).text
+    assert "?kategoria=ekonomike" in page and "?kategoria=suv" in page
+    assert "?kategoria=luksoze" not in page
