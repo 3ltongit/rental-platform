@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # Aplikacioni
     environment: Literal["dev", "test", "prod"] = "dev"
     debug: bool = False
+    # Mesazhet e aplikacionit në stderr (docker compose logs app).
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Mbron API-në e adminit (header `X-API-Key`), p.sh. për integrime.
     admin_api_key: SecretStr
     # Nënshkruan cookie-t e sesionit të panelit. Ndryshimi i saj nxjerr jashtë gjithë stafin.

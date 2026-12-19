@@ -1,5 +1,6 @@
 """Hyrja dhe dalja e stafit nga paneli i adminit."""
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Form, Request, status
@@ -22,6 +23,7 @@ from rental.modules.staff.auth import (
 from rental.modules.staff.deps import StaffServiceDep
 
 router = APIRouter(prefix="/admin", tags=["admin-web"], include_in_schema=False)
+logger = logging.getLogger(__name__)
 
 
 def render_admin(
@@ -51,18 +53,22 @@ async def login(
     throttle = request.app.state.login_throttle
     keys = throttle_keys(request, email)
     context = {"next": safe_next(next), "email": email}
+    ip = request.client.host if request.client else "?"
     if throttle.is_blocked(keys):
+        logger.warning("Hyrja u bllokua (shumë prova): %r nga %s", email, ip)
         context["error"] = "Shumë prova të gabuara. Provoni përsëri pas 15 minutash."
         return render_admin(request, "admin/login.html", context, status.HTTP_429_TOO_MANY_REQUESTS)
 
     staff = await service.authenticate(email, password, now=now_utc())
     if staff is None:
         throttle.fail(keys)
+        logger.warning("Hyrje e dështuar në panel: %r nga %s", email, ip)
         # I njëjti mesazh për email të panjohur dhe fjalëkalim të gabuar.
         context["error"] = "Email-i ose fjalëkalimi është i gabuar."
         return render_admin(request, "admin/login.html", context, status.HTTP_401_UNAUTHORIZED)
 
     throttle.reset(keys)
+    logger.info("Hyrje në panel: %s nga %s", staff.email, ip)
     response = RedirectResponse(safe_next(next), status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(request, response, staff)
     return response

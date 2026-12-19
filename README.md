@@ -100,7 +100,7 @@ uv run alembic upgrade head
 
 ## Klient i ri
 
-1. Te serveri i klientit kopjo `deploy/docker-compose.yml` dhe `deploy/Caddyfile`.
+1. Te serveri i klientit kopjo `deploy/docker-compose.yml`, `deploy/Caddyfile` dhe `deploy/backup.sh`.
 2. Krijo `.env` nga `.env.example` (emri, domeni, fjalëkalimet, çelësat, versioni i image-it).
 3. Krijo `branding/static/` me `logo.svg` dhe `theme.css`
    (opsionale: `cover.jpg`/`.webp` për kopertinën e faqes kryesore, rreth 2400×1000 px; pa të
@@ -108,5 +108,36 @@ uv run alembic upgrade head
 4. `docker compose up -d`
 5. Superuseri i parë: `docker compose exec app python -m rental.cli create-staff <email> "<emri>" --superuser`
 
-Përditësimi: ndrysho `RENTAL_IMAGE` te versioni i ri, pastaj
-`docker compose pull && docker compose up -d`.
+Përditësimi: bëj një kopje (`docker compose exec backup sh /backup.sh`), ndrysho
+`RENTAL_IMAGE` te versioni i ri, pastaj `docker compose pull && docker compose up -d`.
+
+## Backup-et
+
+Shërbimi `backup` (te `docker-compose.yml`) bën çdo 24 orë, dhe në çdo nisje, një kopje të
+databazës (`db-<data>.dump`, `pg_dump` format custom) dhe të fotove (`media-<data>.tar.gz`)
+te `backups/` pranë `docker-compose.yml`. Mbahen `BACKUP_KEEP_DAYS` ditë (14).
+
+- **Kontrolli:** `docker compose ps` tregon `backup` si `unhealthy` kur kopja e fundit
+  është më e vjetër se 26 orë; `docker compose logs backup` tregon çdo kopje ose gabim.
+- **Kopje tani** (p.sh. para një përditësimi): `docker compose exec backup sh /backup.sh`
+- **Jashtë serverit:** kopjet në të njëjtin disk s'mbrojnë nga humbja e serverit. Dërgoji
+  diku tjetër, p.sh. me `rclone sync backups/ remote:emri-klientit` nga cron-i i serverit,
+  ose me snapshot-et e ofruesit të hostimit.
+
+Rikthimi (zëvendëson të dhënat aktuale; `KOPJA` = data në emrin e skedarit):
+
+```bash
+docker compose stop app
+docker compose exec db dropdb -U rental rental
+docker compose exec db createdb -U rental rental
+docker compose exec -T db pg_restore -U rental -d rental --no-owner < backups/db-KOPJA.dump
+docker compose run --rm --no-deps -v "$PWD/backups:/backups" --entrypoint sh app \
+  -c "tar -xzf /backups/media-KOPJA.tar.gz -C /app/media"
+docker compose start app
+```
+
+## Log-et
+
+`docker compose logs -f app`: kërkesat (uvicorn) dhe mesazhet e aplikacionit (emailet,
+skadimi i rezervimeve, gabimet e detyrave në sfond, hyrjet e dështuara në panel). Niveli:
+`RENTAL_LOG_LEVEL` (INFO). Log-et e kontejnerëve rrotullohen (5 × 10 MB për shërbim).
