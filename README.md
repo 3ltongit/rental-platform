@@ -15,6 +15,18 @@ uv run uvicorn --factory rental.main:create_app --reload
 - API docs: http://localhost:8000/api/docs
 - Endpoint-et e shkrimit (p.sh. `POST /api/v1/cars`) kërkojnë header-in
   `X-API-Key: <RENTAL_ADMIN_API_KEY>`.
+- `POST /api/v1/bookings` është publik (burimi: `app`). Me `X-API-Key` mund të jepet
+  `"source": "phone"` / `"office"` dhe s'ka kufizim kërkesash.
+
+## Kufijtë e rezervimeve online
+
+- Deri në `RENTAL_MAX_RENTAL_DAYS` (90) ditë qera dhe `RENTAL_MAX_BOOKING_ADVANCE_DAYS` (365)
+  ditë përpara; më shumë bëhet me zyrën (API me çelës ose paneli).
+- Të shumtën `RENTAL_BOOKING_RATE_LIMIT` (10) rezervime të reja në orë nga e njëjta IP
+  (në memorie, për çdo proces). Numërohen vetëm rezervimet e krijuara.
+- Dorëzimi, kthimi dhe ndërrimi s'regjistrohen dot në të ardhmen (tolerancë 5 min).
+- Një qera aktive që ka kaluar orën e kthimit e mban makinën të zënë derisa të regjistrohet
+  kthimi: makina s'shfaqet e lirë dhe s'rezervohet.
 
 ## Gjuhët e faqes
 

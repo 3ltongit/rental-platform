@@ -4,10 +4,12 @@ Shërbimet hedhin këto gabime; nuk dinë asgjë për HTTP.
 Këtu vendoset se si shfaqen: JSON për `/api`, HTML për faqet web.
 """
 
+import logging
 from html import escape
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, Response
+from sqlalchemy.exc import DataError
 
 from rental.core.i18n import translate_error
 
@@ -43,6 +45,21 @@ class ConflictError(DomainError):
     status_code = status.HTTP_409_CONFLICT
 
 
+class InvalidValueError(DomainError):
+    """Vlerë e pranuar nga skema, por që databaza s'e mban (p.sh. ID jashtë int32)."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+class TooManyRequestsError(DomainError):
+    """P.sh. shumë rezervime nga e njëjta adresë brenda një ore."""
+
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+
+
+logger = logging.getLogger(__name__)
+
+
 async def _domain_error_handler(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, DomainError)  # regjistrohet vetëm për DomainError  # noqa: S101
     if request.url.path.startswith("/api"):
@@ -68,5 +85,19 @@ async def _domain_error_handler(request: Request, exc: Exception) -> Response:
     )
 
 
+async def _data_error_handler(request: Request, exc: Exception) -> Response:
+    """Vlerë që databaza s'e pranon: p.sh. /makinat/99999999999 (jashtë int32) ose një
+    shumë që s'nxë në Numeric(10,2). Është gabim i hyrjes, jo i serverit: pa këtë,
+    përgjigjja ishte 500 dhe lidhja mbyllej."""
+    logger.warning("Vlerë e refuzuar nga databaza në %s: %s", request.url.path, exc)
+    error: DomainError
+    if request.method == "GET":  # një ID që s'ekziston dot = s'u gjet
+        error = NotFoundError("Faqja nuk u gjet.")
+    else:
+        error = InvalidValueError("Një nga vlerat është jashtë kufijve të lejuar.")
+    return await _domain_error_handler(request, error)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, _domain_error_handler)
+    app.add_exception_handler(DataError, _data_error_handler)

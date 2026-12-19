@@ -1,7 +1,7 @@
 import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
 
@@ -101,6 +101,9 @@ class BookingService:
         customers: CustomerService,
         currency: str,
         staff_emails: Sequence[str] = (),
+        *,
+        max_rental_days: int = 90,
+        max_advance_days: int = 365,
     ) -> None:
         self.repo = repo
         # Modulet komunikojnë përmes shërbimeve, jo repository-ve.
@@ -108,6 +111,8 @@ class BookingService:
         self.customers = customers
         self.currency = currency
         self.staff_emails = staff_emails  # kush njoftohet për rezervimet e reja
+        self.max_rental_days = max_rental_days
+        self.max_advance = timedelta(days=max_advance_days)
 
     async def quote(
         self,
@@ -125,6 +130,18 @@ class BookingService:
             raise DomainError("Koha e kthimit duhet të jetë pas kohës së marrjes.")
         if pickup_at < now:
             raise DomainError("Koha e marrjes nuk mund të jetë në të kaluarën.")
+        if pickup_at > now + self.max_advance:
+            raise DomainError(
+                "Rezervimet pranohen deri në {days} ditë përpara. Për data më të largëta "
+                "kontaktoni zyrën.",
+                days=self.max_advance.days,
+            )
+        if rental_days(pickup_at, return_at) > self.max_rental_days:
+            raise DomainError(
+                "Qeraja mund të jetë deri në {days} ditë. Për periudha më të gjata "
+                "kontaktoni zyrën.",
+                days=self.max_rental_days,
+            )
         car = await self.fleet.get_car(car_id)
         pickup = await self.fleet.get_location(pickup_location_id)
         dropoff = await self.fleet.get_location(dropoff_location_id)
@@ -146,7 +163,9 @@ class BookingService:
         busy = await self.repo.busy_car_ids(pickup_at, return_at)
         return {car.id for car in await self.fleet.list_cars()} - busy
 
-    async def create_booking(self, data: BookingCreate, *, now: datetime) -> Booking:
+    async def create_booking(
+        self, data: BookingCreate, *, source: BookingSource, now: datetime
+    ) -> Booking:
         quote = await self.quote(
             data.car_id,
             data.pickup_at,
@@ -170,7 +189,7 @@ class BookingService:
             period=Range(data.pickup_at, data.return_at, bounds="[)"),
             car_period=Range(data.pickup_at, data.return_at, bounds="[)"),
             status=BookingStatus.PENDING,
-            source=data.source,
+            source=source,
             contact_name=data.customer.full_name,
             contact_phone=data.customer.phone,
             # Gjuha e faqes ku u bë rezervimi; ndryshe, ajo e klientit.
@@ -198,7 +217,7 @@ class BookingService:
             events=[
                 BookingEvent(
                     action="created",
-                    actor=SOURCE_ACTORS.get(data.source, "API"),
+                    actor=SOURCE_ACTORS.get(source, "API"),
                     created_at=datetime.now(UTC),
                 )
             ],

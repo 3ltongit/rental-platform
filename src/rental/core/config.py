@@ -58,6 +58,13 @@ class Settings(BaseSettings):
     # Rezervimet "pending" që s'konfirmohen brenda kësaj kohe anulohen automatikisht
     # dhe makina lirohet. 0 = mos i anulo kurrë.
     pending_expiry_hours: int = Field(default=24, ge=0)
+    # Kufijtë e një rezervimi të ri (faqja dhe API-ja): qera më e gjatë / më larg në kohë
+    # bëhet me zyrën. Pa ta, një rezervim 10-vjeçar e bllokonte makinën.
+    max_rental_days: int = Field(default=90, ge=1)
+    max_booking_advance_days: int = Field(default=365, ge=1)
+    # Rezervime të reja nga e njëjta IP brenda një ore (0 = pa kufi). Kundër botëve që
+    # bllokojnë flotën me rezervime pending.
+    booking_rate_limit: int = Field(default=10, ge=0)
 
     # Adresa publike e faqes (për lidhjet në emaile), p.sh. "https://www.autoalba.al".
     site_url: str = "http://localhost:8000"

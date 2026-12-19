@@ -152,7 +152,7 @@ async def test_full_flow_from_panel_records_staff_name(
     assert detail["status"] == "completed"
     page = await panel.get(base)
     assert page.text.count("Besa Kola") >= 4  # 3 veprime + emri në kokë
-    assert "Klienti (web)" in page.text
+    assert "Klienti (aplikacioni)" in page.text
 
 
 async def test_failed_action_shows_message_and_saves_nothing(

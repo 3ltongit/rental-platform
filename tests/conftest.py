@@ -30,6 +30,7 @@ def settings(tmp_path: Path) -> Settings:
         admin_api_key="test-admin-key",  # type: ignore[arg-type]
         environment="test",
         media_dir=tmp_path / "media",
+        booking_rate_limit=0,  # testet krijojnë shumë rezervime; një test i dedikuar e provon
     )
 
 

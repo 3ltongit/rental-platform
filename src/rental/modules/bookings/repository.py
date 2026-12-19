@@ -1,7 +1,18 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, exists, func, insert, literal, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    exists,
+    func,
+    insert,
+    literal,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,11 +43,7 @@ class BookingRepository:
         self, car_id: int, start: datetime, end: datetime, *, exclude_id: int | None = None
     ) -> bool:
         """`exclude_id`: rezervimi që po ndryshohet nuk konflikton me veten."""
-        overlap = select(Booking.id).where(
-            Booking.car_id == car_id,
-            Booking.status.in_(BLOCKING_STATUSES),
-            Booking.car_period.overlaps(Range(start, end, bounds="[)")),
-        )
+        overlap = select(Booking.id).where(Booking.car_id == car_id, _occupying(start, end))
         if exclude_id is not None:
             overlap = overlap.where(Booking.id != exclude_id)
         taken = await self.session.scalar(select(exists(overlap)))
@@ -45,12 +52,7 @@ class BookingRepository:
     async def busy_car_ids(self, start: datetime, end: datetime) -> set[int]:
         """Makinat e zëna (pjesërisht) në [start, end) - një query për gjithë listën."""
         result = await self.session.scalars(
-            select(Booking.car_id)
-            .where(
-                Booking.status.in_(BLOCKING_STATUSES),
-                Booking.car_period.overlaps(Range(start, end, bounds="[)")),
-            )
-            .distinct()
+            select(Booking.car_id).where(_occupying(start, end)).distinct()
         )
         return set(result.all())
 
@@ -203,6 +205,25 @@ class BookingRepository:
             _raise_if_overlap(exc)
             raise
         return booking
+
+
+def _occupying(start: datetime, end: datetime) -> ColumnElement[bool]:
+    """Rezervimet që e mbajnë makinën në [start, end).
+
+    Përveç mbivendosjes: një qera aktive që ka kaluar orën e kthimit (klienti është vonë)
+    e mban makinën derisa të regjistrohet kthimi, pavarësisht datave të kërkuara; nuk
+    dihet kur do të kthehet. Kufizimi EXCLUDE në databazë s'e mbulon këtë rast.
+    """
+    return and_(
+        Booking.status.in_(BLOCKING_STATUSES),
+        or_(
+            Booking.car_period.overlaps(Range(start, end, bounds="[)")),
+            and_(
+                Booking.status == BookingStatus.ACTIVE,
+                func.upper(Booking.car_period) <= func.now(),
+            ),
+        ),
+    )
 
 
 def _raise_if_overlap(exc: IntegrityError) -> None:

@@ -105,6 +105,20 @@ def _legs(booking: Booking, end_odometer_km: int, end_fuel_level: int) -> list[L
     return legs
 
 
+# Ora e pajisjes së stafit mund të jetë pak përpara asaj të serverit.
+CLOCK_TOLERANCE = timedelta(minutes=5)
+
+
+def _check_not_future(at: datetime, now: datetime, what: str) -> None:
+    """Dorëzimi, kthimi dhe ndërrimi regjistrojnë diçka që ka ndodhur.
+
+    Një kthim "nesër" e mbyll rezervimin sot dhe e liron makinën, ndërkohë që është
+    ende te klienti; një dorëzim "nesër" e zë makinën nga një moment i gabuar.
+    """
+    if at > now + CLOCK_TOLERANCE:
+        raise DomainError(f"Koha e {what} nuk mund të jetë në të ardhmen.")
+
+
 def _check_handback(booking: Booking, at: datetime, odometer_km: int, what: str) -> None:
     """Makina që klienti ka tani kthehet: koha dhe km s'mund të shkojnë mbrapsht."""
     start_at, start_km, _ = _current_leg_start(booking)
@@ -196,6 +210,7 @@ class BookingAdminService:
     async def pick_up(self, booking_id: int, data: HandoverIn, *, now: datetime) -> Booking:
         booking = await self._get_for("pick_up", booking_id)
         picked_up_at = data.at or now
+        _check_not_future(picked_up_at, now, "dorëzimit")
         car_since = booking.car_period.lower if booking.car_period else None
         if car_since is not None and picked_up_at < car_since:
             # Klienti e merr makinën para orës së rezervuar: makina zihet që nga dorëzimi,
@@ -219,6 +234,7 @@ class BookingAdminService:
     async def return_car(self, booking_id: int, data: ReturnIn, *, now: datetime) -> Booking:
         booking = await self._get_for("return_car", booking_id)
         returned_at = data.at or now
+        _check_not_future(returned_at, now, "kthimit")
         _check_handback(booking, returned_at, data.odometer_km, "kthimit")
 
         # Km dhe karburanti llogariten për çdo makinë (nëse u ndërrua gjatë qerasë).
@@ -258,6 +274,7 @@ class BookingAdminService:
         """Ndërrim gjatë qerasë: kthehet makina aktuale dhe jepet një tjetër."""
         booking = await self._get_for("swap_car", booking_id)
         at = data.at or now
+        _check_not_future(at, now, "ndërrimit")
         if data.car_id == booking.car_id:
             raise DomainError("Klienti e ka tashmë këtë makinë.")
         if at >= booking.return_at:

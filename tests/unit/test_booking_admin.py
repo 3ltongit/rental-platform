@@ -243,6 +243,18 @@ async def test_early_pickup_is_rejected_when_someone_else_has_the_car() -> None:
     assert (booking.status, booking.car_period.lower) == (S.CONFIRMED, NOW)
 
 
+async def test_handover_times_cannot_be_in_the_future() -> None:
+    """Një kthim "nesër" e mbyllte rezervimin sot dhe e lironte makinën që s'është kthyer."""
+    service, booking, _ = _setup(S.CONFIRMED)
+    later = NOW + timedelta(hours=1)
+    with pytest.raises(DomainError, match="dorëzimit nuk mund të jetë në të ardhmen"):
+        await service.pick_up(1, _handover(50_000, at=later), now=NOW)
+    await service.pick_up(1, _handover(50_000, at=NOW + timedelta(minutes=4)), now=NOW)  # ora
+    with pytest.raises(DomainError, match="kthimit nuk mund të jetë në të ardhmen"):
+        await service.return_car(1, _return(50_100, at=NOW + timedelta(days=1)), now=NOW)
+    assert booking.status is S.ACTIVE
+
+
 async def test_extending_after_early_pickup_keeps_the_car_occupied_from_handover() -> None:
     service, booking, _ = _setup(S.CONFIRMED)
     early = NOW - timedelta(days=1)
