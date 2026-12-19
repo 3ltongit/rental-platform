@@ -81,3 +81,6 @@ markers = ["db: teste me PostgreSQL të vërtetë (kërkojnë RENTAL_TEST_DATABA
 [tool.coverage.run]
 source = ["rental"]
 branch = true
+# SQLAlchemy async kalon nëpër greenlet: pa këtë, rreshtat pas çdo `await` që prek
+# databazën dukeshin të patestuar (mbulimi dilte 89% në vend të 95%).
+concurrency = ["greenlet", "thread"]
