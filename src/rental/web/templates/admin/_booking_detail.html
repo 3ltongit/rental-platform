@@ -73,7 +73,7 @@
         <h2>Çmimi</h2>
         <table class="price-table">
           <tr><td>{{ b.rental_days }} × {{ b.daily_price }} {{ cur }}</td><td>{{ b.base_price }} {{ cur }}</td></tr>
-          {% if b.discount > 0 %}<tr><td>Zbritje javore</td><td>−{{ b.discount }} {{ cur }}</td></tr>{% endif %}
+          {% if b.discount > 0 %}<tr><td>Zbritje për qera të gjatë</td><td>−{{ b.discount }} {{ cur }}</td></tr>{% endif %}
           {% if b.location_fees > 0 %}<tr><td>Tarifa e pikës</td><td>{{ b.location_fees }} {{ cur }}</td></tr>{% endif %}
           {% if b.extras_total > 0 %}<tr><td>Shtesat ({{ b.extras | length }})</td><td>{{ b.extras_total }} {{ cur }}</td></tr>{% endif %}
           <tr class="total"><th>Totali i rezervuar</th><th>{{ b.total_price }} {{ cur }}</th></tr>

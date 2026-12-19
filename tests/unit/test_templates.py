@@ -1,5 +1,6 @@
 """Shabllonet në disa gjuhë: përkthimet, tekstet nga databaza, lidhjet."""
 
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
@@ -113,3 +114,15 @@ def test_html_to_text_keeps_content_and_links() -> None:
     assert "Faleminderit!" in text and "Referenca: AB12CD34" in text
     assert "Gjithsej 120.00 EUR" in text
     assert "Shiko makinat (https://shembull.al/makinat) & më shumë" in text
+
+
+@pytest.mark.parametrize(
+    ("percent", "text", "active"),
+    [("10", "10", True), ("12.50", "12.5", True), ("100", "100", True), ("0", "0", False)],
+)
+def test_discount_from_settings_is_shown_without_trailing_zeros(
+    settings: Settings, percent: str, text: str, active: bool
+) -> None:
+    configured = settings.model_copy(update={"long_rental_discount_percent": Decimal(percent)})
+    discount = create_templates(configured).env.globals["discount"]
+    assert (discount["percent"], discount["active"]) == (text, active)  # type: ignore[index]

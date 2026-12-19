@@ -80,8 +80,10 @@
       <h3>{{ _("Çmimi total që në fillim") }}</h3><p class="muted">{{ _("Shihni sa paguani, me shtesat dhe tarifat, para se të rezervoni.") }}</p></div>
     <div class="benefit card"><span class="benefit-icon" aria-hidden="true">✓</span>
       <h3>{{ _("Pagesa në marrje") }}</h3><p class="muted">{{ _("Rezervoni tani pa kartë; paguani kur merrni makinën.") }}</p></div>
+    {% if discount.active %}
     <div class="benefit card"><span class="benefit-icon" aria-hidden="true">%</span>
-      <h3>{{ _("10% zbritje për javë") }}</h3><p class="muted">{{ _("Për qera 7 ditë e lart, zbritja llogaritet automatikisht.") }}</p></div>
+      <h3>{{ _("{percent}% zbritje për qera të gjata", percent=discount.percent) }}</h3><p class="muted">{{ _("Për qera {days} ditë e lart, zbritja llogaritet automatikisht.", days=discount.min_days) }}</p></div>
+    {% endif %}
     {% if has_airport %}
     <div class="benefit card"><span class="benefit-icon" aria-hidden="true">✈</span>
       <h3>{{ _("Marrje në aeroport") }}</h3><p class="muted">{{ _("Ju presim në mbërritje; makina gati sapo zbrisni.") }}</p></div>

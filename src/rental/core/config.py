@@ -4,6 +4,7 @@ Gjithçka që ndryshon nga një klient te tjetri vjen nga variablat e mjedisit (
 jo nga kodi. Kështu i njëjti image Docker shërben për të gjithë klientët.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -39,6 +40,9 @@ class Settings(BaseSettings):
     # Në .env: RENTAL_CONTENT_LANGUAGES='["sq", "en", "it"]'
     content_languages: list[str] = Field(default=["sq", "en"], min_length=1)
     currency: str = "EUR"
+    # Zbritja për qera të gjata (p.sh. 10% nga 7 ditë e lart). 0 = pa zbritje.
+    long_rental_discount_percent: Decimal = Field(default=Decimal(10), ge=0, le=100)
+    long_rental_discount_min_days: int = Field(default=7, ge=1)
     # Orët që zgjedh klienti në faqe ("10:00") interpretohen në këtë zonë.
     timezone: str = "Europe/Tirane"
     branding_dir: Path = Path("branding")

@@ -2,14 +2,13 @@
 
 - Cookie-ja mban vetëm {id, version}; punonjësi ngarkohet nga databaza në çdo kërkesë,
   kështu që një llogari e çaktivizuar (ose fjalëkalim i ndryshuar) del menjëherë.
+- Login-i: kufij sipas email+IP, IP-së dhe email-it (shih LOGIN_LIMITS).
 - CSRF: token = HMAC(secret, cookie). Kërkohet në çdo POST/PATCH/DELETE të panelit,
   si fushë formulari `csrf_token` ose header `X-CSRF-Token` (HTMX e dërgon vetë).
 """
 
 import hashlib
 import hmac
-import time
-from collections import defaultdict, deque
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -18,6 +17,7 @@ from fastapi.responses import RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from rental.core.exceptions import ForbiddenError
+from rental.core.ratelimit import RateLimiter
 from rental.modules.staff.deps import StaffServiceDep
 from rental.modules.staff.models import Staff
 
@@ -125,41 +125,45 @@ def safe_next(url: str | None) -> str:
 
 # ---------------------------------------------------------------- Kufizimi i provave
 
+# Provat e gabuara të lejuara brenda LOGIN_WINDOW, sipas çelësit. Më parë kufiri ishte 5
+# sipas email-it: kushdo që dinte email-in e pronarit e mbante jashtë panelit me 5 prova.
+LOGIN_LIMITS = {
+    "pair": 5,  # i njëjti email nga e njëjta IP: provat e zakonshme të fjalëkalimit
+    "ip": 20,  # një IP që provon shumë email-e (një zyrë me një IP s'bllokohet nga 1 person)
+    "email": 50,  # një llogari e sulmuar nga shumë IP njëherësh
+}
+LOGIN_WINDOW = 15 * 60  # sekonda
+
+LoginKeys = dict[str, str]
+
 
 class LoginThrottle:
-    """Pas `limit` provash të gabuara brenda `window` sekondash, bllokohet email-i/IP-ja.
+    """Pas shumë provash të gabuara bllokohet çifti email+IP, IP-ja ose email-i.
 
     Në memorie (për çdo proces): mjafton kundër provave automatike në një server të vetëm.
     """
 
-    def __init__(self, limit: int = 5, window: float = 15 * 60) -> None:
-        self.limit = limit
-        self.window = window
-        self._failures: dict[str, deque[float]] = defaultdict(deque)
+    def __init__(self, limits: dict[str, int] | None = None, window: float = LOGIN_WINDOW) -> None:
+        self._limiters = {
+            kind: RateLimiter(limit, window) for kind, limit in (limits or LOGIN_LIMITS).items()
+        }
 
-    def _recent(self, key: str, now: float) -> deque[float]:
-        attempts = self._failures[key]
-        while attempts and now - attempts[0] > self.window:
-            attempts.popleft()
-        return attempts
+    def is_blocked(self, keys: LoginKeys, now: float | None = None) -> bool:
+        return any(not self._limiters[kind].allowed(key, now) for kind, key in keys.items())
 
-    def is_blocked(self, keys: list[str], now: float | None = None) -> bool:
-        now = time.monotonic() if now is None else now
-        return any(len(self._recent(key, now)) >= self.limit for key in keys)
+    def fail(self, keys: LoginKeys, now: float | None = None) -> None:
+        for kind, key in keys.items():
+            self._limiters[kind].record(key, now)
 
-    def fail(self, keys: list[str], now: float | None = None) -> None:
-        now = time.monotonic() if now is None else now
-        for key in keys:
-            self._recent(key, now).append(now)
-
-    def reset(self, keys: list[str]) -> None:
-        for key in keys:
-            self._failures.pop(key, None)
+    def reset(self, keys: LoginKeys) -> None:
+        for kind, key in keys.items():
+            self._limiters[kind].reset(key)
 
 
-def throttle_keys(request: Request, email: str) -> list[str]:
+def throttle_keys(request: Request, email: str) -> LoginKeys:
     ip = request.client.host if request.client else "?"
-    return [f"email:{email.strip().lower()}", f"ip:{ip}"]
+    email = email.strip().lower()
+    return {"pair": f"{email}|{ip}", "ip": ip, "email": email}
 
 
 # ---------------------------------------------------------------- Regjistrimi te aplikacioni

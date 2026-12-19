@@ -32,6 +32,7 @@ from rental.modules.bookings.models import (
     EmailKind,
 )
 from rental.modules.bookings.pricing import (
+    Discount,
     calculate_price,
     extra_km_charge,
     extra_total,
@@ -103,6 +104,11 @@ def _legs(booking: Booking, end_odometer_km: int, end_fuel_level: int) -> list[L
         start = (swap.swapped_at, swap.to_odometer_km, swap.to_fuel_level)
     legs.append(Leg(*start, end_odometer_km, end_fuel_level, booking.full_tank_price))
     return legs
+
+
+def _frozen_discount(booking: Booking) -> Discount:
+    """Rregulli i zbritjes që vlente kur u bë rezervimi (jo ai aktual i konfigurimit)."""
+    return Discount(rate=booking.discount_rate, min_days=booking.discount_min_days)
 
 
 # Ora e pajisjes së stafit mund të jetë pak përpara asaj të serverit.
@@ -360,6 +366,7 @@ class BookingAdminService:
             booking.daily_price,
             data.pickup_at,
             data.return_at,
+            discount=_frozen_discount(booking),
             location_fees=booking.location_fees,  # pikat nuk ndryshojnë
             extras_total=self._reprice_extras(booking, data),
         )
@@ -413,6 +420,7 @@ class BookingAdminService:
                 car.daily_price,
                 booking.pickup_at,
                 booking.return_at,
+                discount=_frozen_discount(booking),
                 location_fees=booking.location_fees,
                 extras_total=booking.extras_total,
             )

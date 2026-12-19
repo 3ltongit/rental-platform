@@ -78,6 +78,23 @@ async def test_too_many_failures_block_even_the_right_password(app: FastAPI) -> 
     assert blocked.status_code == 429
 
 
+async def test_failures_from_another_address_do_not_lock_the_owner_out(app: FastAPI) -> None:
+    await _staff(app)
+    attacker = ASGITransport(app=app, client=("6.6.6.6", 1234))
+    async with AsyncClient(transport=attacker, base_url="http://test") as c:
+        for _ in range(5):
+            await c.post("/admin/hyrja", data={"email": "besa@kompania.al", "password": "x"})
+        assert (
+            await c.post("/admin/hyrja", data={"email": "besa@kompania.al", "password": "x"})
+        ).status_code == 429
+    owner = ASGITransport(app=app, client=("1.1.1.1", 1234))
+    async with AsyncClient(transport=owner, base_url="http://test") as c:
+        response = await c.post(
+            "/admin/hyrja", data={"email": "besa@kompania.al", "password": PASSWORD}
+        )
+    assert response.status_code == 303
+
+
 async def test_next_cannot_redirect_outside_panel(app: FastAPI) -> None:
     await _staff(app)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:

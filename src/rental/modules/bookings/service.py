@@ -19,6 +19,7 @@ from rental.modules.bookings.models import (
     Extra,
 )
 from rental.modules.bookings.pricing import (
+    Discount,
     PriceBreakdown,
     calculate_price,
     extra_total,
@@ -104,6 +105,7 @@ class BookingService:
         *,
         max_rental_days: int = 90,
         max_advance_days: int = 365,
+        discount: Discount,
     ) -> None:
         self.repo = repo
         # Modulet komunikojnë përmes shërbimeve, jo repository-ve.
@@ -112,6 +114,7 @@ class BookingService:
         self.currency = currency
         self.staff_emails = staff_emails  # kush njoftohet për rezervimet e reja
         self.max_rental_days = max_rental_days
+        self.discount = discount  # rregulli aktual; ngrihet te çdo rezervim i ri
         self.max_advance = timedelta(days=max_advance_days)
 
     async def quote(
@@ -153,6 +156,7 @@ class BookingService:
             car.daily_price,
             pickup_at,
             return_at,
+            discount=self.discount,
             location_fees=location_fees(pickup, dropoff),
             extras_total=sum((e.total for e in booking_extras), Decimal(0)),
         )
@@ -206,6 +210,8 @@ class BookingService:
             rental_days=price.days,
             base_price=price.base_price,
             discount=price.discount,
+            discount_rate=self.discount.rate,
+            discount_min_days=self.discount.min_days,
             location_fees=price.location_fees,
             extras_total=price.extras_total,
             total_price=price.total,

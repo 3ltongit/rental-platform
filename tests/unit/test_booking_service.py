@@ -8,6 +8,7 @@ import pytest
 
 from rental.core.exceptions import ConflictError, DomainError, NotFoundError
 from rental.modules.bookings.models import Booking, BookingSource, Extra, ExtraPricing
+from rental.modules.bookings.pricing import Discount
 from rental.modules.bookings.repository import DuplicateReferenceError
 from rental.modules.bookings.schemas import BookingCreate, BookingRead
 from rental.modules.bookings.service import BookingService, location_fees
@@ -79,7 +80,13 @@ def _service(repo: FakeBookingRepository) -> BookingService:
     )
     cars.locations[1] = Location(id=1, name={"sq": "Rinas"}, fee=Decimal("20"), is_active=True)
     customers = CustomerService(FakeCustomerRepository(), "sq")
-    return BookingService(repo, FleetService(cars), customers, "EUR")
+    return BookingService(
+        repo,
+        FleetService(cars),
+        customers,
+        "EUR",
+        discount=Discount(rate=Decimal("0.10"), min_days=7),
+    )
 
 
 def _data(**overrides: object) -> BookingCreate:
@@ -298,3 +305,8 @@ async def test_strangers_booking_does_not_overwrite_existing_customer() -> None:
     assert customer is not None
     assert (customer.full_name, customer.phone) == ("Arta Hoxha", "+355691234567")
     assert (first.contact_name, second.contact_name) == ("Arta Hoxha", "Sulmues")
+
+
+async def test_booking_freezes_the_discount_rule() -> None:
+    booking = await _service(FakeBookingRepository()).create_booking(_data(), source=WEB, now=NOW)
+    assert (booking.discount_rate, booking.discount_min_days) == (Decimal("0.10"), 7)

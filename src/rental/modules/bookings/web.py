@@ -178,7 +178,9 @@ async def cars_page(
         available = await service.available_car_ids(period.pickup_at, period.return_at)
         cars = [car for car in cars if car.id in available]
         for car in cars:
-            price = calculate_price(car.daily_price, period.pickup_at, period.return_at)
+            price = calculate_price(
+                car.daily_price, period.pickup_at, period.return_at, discount=service.discount
+            )
             totals[car.id] = price.base_price - price.discount
     if not nga and not deri:
         period.nga, period.deri = _default_period(_tz(request), now)

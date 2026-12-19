@@ -11,7 +11,6 @@ from rental.modules.bookings.models import ExtraPricing
 DAY = timedelta(hours=24)
 # Vonesë e falur në kthim: 10:00 -> 10:59 të nesërmen numërohet ende 1 ditë.
 GRACE_PERIOD = timedelta(minutes=59)
-WEEKLY_DISCOUNT = Decimal("0.10")  # 10% zbritje nga 7 ditë e lart
 CENT = Decimal("0.01")
 
 
@@ -37,6 +36,27 @@ def extra_total(
 
 
 @dataclass(frozen=True)
+class Discount:
+    """Zbritja për qera të gjata: `rate` (0.10 = 10%) nga `min_days` ditë e lart.
+
+    Vjen nga konfigurimi i klientit (RENTAL_LONG_RENTAL_DISCOUNT_*) dhe ngrihet te
+    rezervimi, si çmimet e tjera: ndryshimi i rregullit s'prek rezervimet ekzistuese.
+    """
+
+    rate: Decimal
+    min_days: int
+
+    @classmethod
+    def from_percent(cls, percent: Decimal, min_days: int) -> "Discount":
+        return cls(rate=percent / 100, min_days=min_days)
+
+    def amount(self, base_price: Decimal, days: int) -> Decimal:
+        if self.rate <= 0 or days < self.min_days:
+            return Decimal("0.00")
+        return _money(base_price * self.rate)
+
+
+@dataclass(frozen=True)
 class PriceBreakdown:
     days: int
     base_price: Decimal
@@ -54,16 +74,16 @@ def calculate_price(
     pickup_at: datetime,
     return_at: datetime,
     *,
+    discount: Discount,
     location_fees: Decimal = Decimal(0),
     extras_total: Decimal = Decimal(0),
 ) -> PriceBreakdown:
     days = rental_days(pickup_at, return_at)
     base = _money(daily_price * days)
-    discount = _money(base * WEEKLY_DISCOUNT) if days >= 7 else Decimal("0.00")
     return PriceBreakdown(
         days=days,
         base_price=base,
-        discount=discount,
+        discount=discount.amount(base, days),
         location_fees=_money(location_fees),
         extras_total=_money(extras_total),
     )

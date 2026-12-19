@@ -86,7 +86,7 @@
         <li><span>{{ _("Shoferi") }}</span><span>{{ _("të paktën {age} vjeç, patentë {years}+ vjet", age=car.effective_min_driver_age, years=car.effective_min_license_years) }}</span></li>
         <li><span>{{ _("Kilometrat") }}</span><span>{% if car.daily_km_limit %}{{ _("{km} km/ditë, pastaj {price}/km", km=car.daily_km_limit, price=car.extra_km_price ~ " " ~ currency) }}{% else %}{{ _("pa kufi") }}{% endif %}</span></li>
         <li><span>{{ _("Karburanti") }}</span><span>{% if car.full_tank_price %}{{ _("kthehet me të njëjtin nivel; mungesa faturohet (rimbushja e plotë {price})", price=car.full_tank_price ~ " " ~ currency) }}{% else %}{{ _("kthehet me të njëjtin nivel") }}{% endif %}</span></li>
-        <li><span>{{ _("Zbritje") }}</span><span>{{ _("10% për 7 ditë e lart") }}</span></li>
+        {% if discount.active %}<li><span>{{ _("Zbritje") }}</span><span>{{ _("{percent}% për {days} ditë e lart", percent=discount.percent, days=discount.min_days) }}</span></li>{% endif %}
       </ul>
     </section>
 

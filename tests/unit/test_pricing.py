@@ -5,18 +5,32 @@ import pytest
 
 from rental.core.exceptions import DomainError
 from rental.modules.bookings.models import ExtraPricing
-from rental.modules.bookings.pricing import calculate_price, extra_total, rental_days
+from rental.modules.bookings.pricing import Discount, calculate_price, extra_total, rental_days
 
 T0 = datetime(2027, 6, 1, 10, 0, tzinfo=UTC)
+WEEKLY = Discount(rate=Decimal("0.10"), min_days=7)
 
 
 def test_price_for_three_days() -> None:
-    price = calculate_price(Decimal("40"), T0, T0 + timedelta(days=3))
+    price = calculate_price(Decimal("40"), T0, T0 + timedelta(days=3), discount=WEEKLY)
     assert (price.days, price.total) == (3, Decimal("120.00"))
 
 
+def test_discount_rule_is_configurable() -> None:
+    monthly = Discount.from_percent(Decimal("15"), min_days=30)
+    week = calculate_price(Decimal("40"), T0, T0 + timedelta(days=7), discount=monthly)
+    month = calculate_price(Decimal("40"), T0, T0 + timedelta(days=30), discount=monthly)
+    assert (week.discount, month.discount, month.total) == (
+        Decimal("0.00"),
+        Decimal("180.00"),
+        Decimal("1020.00"),
+    )
+    none = Discount.from_percent(Decimal(0), min_days=7)
+    assert calculate_price(Decimal("40"), T0, T0 + timedelta(days=7), discount=none).discount == 0
+
+
 def test_weekly_discount_applies_from_seven_days() -> None:
-    price = calculate_price(Decimal("40"), T0, T0 + timedelta(days=7))
+    price = calculate_price(Decimal("40"), T0, T0 + timedelta(days=7), discount=WEEKLY)
     assert (price.base_price, price.discount, price.total) == (
         Decimal("280.00"),
         Decimal("28.00"),
@@ -29,6 +43,7 @@ def test_fees_and_extras_are_added() -> None:
         Decimal("40"),
         T0,
         T0 + timedelta(days=2),
+        discount=WEEKLY,
         location_fees=Decimal("20"),
         extras_total=Decimal("10"),
     )
