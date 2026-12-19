@@ -1,7 +1,18 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, exists, func, insert, literal, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    exists,
+    func,
+    insert,
+    literal,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,11 +43,7 @@ class BookingRepository:
         self, car_id: int, start: datetime, end: datetime, *, exclude_id: int | None = None
     ) -> bool:
         """`exclude_id`: rezervimi që po ndryshohet nuk konflikton me veten."""
-        overlap = select(Booking.id).where(
-            Booking.car_id == car_id,
-            Booking.status.in_(BLOCKING_STATUSES),
-            Booking.car_period.overlaps(Range(start, end, bounds="[)")),
-        )
+        overlap = select(Booking.id).where(Booking.car_id == car_id, _occupying(start, end))
         if exclude_id is not None:
             overlap = overlap.where(Booking.id != exclude_id)
         taken = await self.session.scalar(select(exists(overlap)))
@@ -45,17 +52,23 @@ class BookingRepository:
     async def busy_car_ids(self, start: datetime, end: datetime) -> set[int]:
         """Makinat e zëna (pjesërisht) në [start, end) - një query për gjithë listën."""
         result = await self.session.scalars(
-            select(Booking.car_id)
-            .where(
-                Booking.status.in_(BLOCKING_STATUSES),
-                Booking.car_period.overlaps(Range(start, end, bounds="[)")),
-            )
-            .distinct()
+            select(Booking.car_id).where(_occupying(start, end)).distinct()
         )
         return set(result.all())
 
     async def get(self, booking_id: int) -> Booking | None:
         return await self.session.get(Booking, booking_id)
+
+    async def get_for_update(self, booking_id: int) -> Booking | None:
+        """Për veprimet që e ndryshojnë: SELECT ... FOR UPDATE deri në fund të transaksionit.
+
+        Dy veprime njëkohësisht (p.sh. konfirmo + anulo, ose dorëzimi + skadimi automatik)
+        radhiten: i dyti pret dhe pastaj sheh statusin e ri. `populate_existing`: gjendja
+        e freskët nga databaza, jo objekti i vjetër në sesion.
+        """
+        return await self.session.get(
+            Booking, booking_id, with_for_update=True, populate_existing=True
+        )
 
     async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
         """Rezervimet sipas filtrave + numri total (për faqosjen)."""
@@ -98,14 +111,16 @@ class BookingRepository:
             if value is not None:
                 query = query.where(column >= value if op == "ge" else column < value)
         if filters.q:
-            pattern = f"%{filters.q.strip()}%"
+            pattern = f"%{_escape_like(filters.q.strip())}%"
+            columns = (
+                Booking.reference,
+                Booking.driver_name,
+                Booking.contact_name,
+                Customer.email,
+                Customer.full_name,
+            )
             query = query.join(Customer, Customer.id == Booking.customer_id).where(
-                or_(
-                    Booking.reference.ilike(pattern),
-                    Booking.driver_name.ilike(pattern),
-                    Customer.email.ilike(pattern),
-                    Customer.full_name.ilike(pattern),
-                )
+                or_(*(column.ilike(pattern, escape="\\") for column in columns))
             )
         return query
 
@@ -127,7 +142,7 @@ class BookingRepository:
                         Booking.id,
                         literal(EmailKind.BOOKING_CANCELLED.value),
                         Customer.email,
-                        Customer.language,
+                        Booking.language,
                     )
                     .join(Customer, Customer.id == Booking.customer_id)
                     .where(Booking.id.in_(expired)),
@@ -191,6 +206,30 @@ class BookingRepository:
             _raise_if_overlap(exc)
             raise
         return booking
+
+
+def _escape_like(text: str) -> str:
+    """Teksti i kërkimit fjalë për fjalë: "%" dhe "_" s'janë shenja zëvendësimi."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _occupying(start: datetime, end: datetime) -> ColumnElement[bool]:
+    """Rezervimet që e mbajnë makinën në [start, end).
+
+    Përveç mbivendosjes: një qera aktive që ka kaluar orën e kthimit (klienti është vonë)
+    e mban makinën derisa të regjistrohet kthimi, pavarësisht datave të kërkuara; nuk
+    dihet kur do të kthehet. Kufizimi EXCLUDE në databazë s'e mbulon këtë rast.
+    """
+    return and_(
+        Booking.status.in_(BLOCKING_STATUSES),
+        or_(
+            Booking.car_period.overlaps(Range(start, end, bounds="[)")),
+            and_(
+                Booking.status == BookingStatus.ACTIVE,
+                func.upper(Booking.car_period) <= func.now(),
+            ),
+        ),
+    )
 
 
 def _raise_if_overlap(exc: IntegrityError) -> None:

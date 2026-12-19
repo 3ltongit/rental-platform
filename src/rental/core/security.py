@@ -10,11 +10,11 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader
 
-_api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def require_admin(
-    request: Request, api_key: Annotated[str | None, Depends(_api_key_header)]
+    request: Request, api_key: Annotated[str | None, Depends(api_key_header)]
 ) -> None:
     expected = request.app.state.settings.admin_api_key.get_secret_value()
     # compare_digest: krahasim në kohë konstante (pa timing attack).

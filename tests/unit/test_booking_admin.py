@@ -34,6 +34,7 @@ class FakeBookingAdminRepository:
         # Periudhat e zëna nga rezervime të tjera të së njëjtës makinë.
         self.taken: list[tuple[datetime, datetime]] = []
         self.checked_exclude_id: int | None = None
+        self.locked: list[int] = []  # get_for_update u thirr për këto
 
     async def is_car_available(
         self, car_id: int, start: datetime, end: datetime, *, exclude_id: int | None = None
@@ -42,6 +43,10 @@ class FakeBookingAdminRepository:
         return all(end <= s or start >= e for s, e in self.taken)
 
     async def get(self, booking_id: int) -> Booking | None:
+        return self.bookings.get(booking_id)
+
+    async def get_for_update(self, booking_id: int) -> Booking | None:
+        self.locked.append(booking_id)
         return self.bookings.get(booking_id)
 
     async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
@@ -81,7 +86,11 @@ def _setup(
         car_id=1,
         customer_id=1,
         period=Range(NOW, NOW + timedelta(days=3), bounds="[)"),
+        car_period=Range(NOW, NOW + timedelta(days=3), bounds="[)"),
         status=status,
+        contact_name="Arta",
+        contact_phone="+355691234567",
+        language="sq",
         rental_days=3,
         daily_price=Decimal("40"),
         full_tank_price=full_tank_price,
@@ -186,6 +195,72 @@ async def test_missing_booking_raises_not_found() -> None:
     service, _, _ = _setup()
     with pytest.raises(NotFoundError):
         await service.confirm(99)
+
+
+# ---------------------------------------------------------------- Bllokimi i rreshtit
+
+
+@pytest.mark.parametrize(
+    "action",
+    ["confirm", "cancel", "pick_up", "notes", "release", "assign"],
+)
+async def test_every_change_loads_the_booking_locked(action: str) -> None:
+    """Pa FOR UPDATE, konfirmo + anulo njëkohësisht kalonin të dyja (statusi i rastësishëm)."""
+    service, _, _ = _setup()
+    staff = Staff(id=7, full_name="Besi", is_active=True)
+    calls = {
+        "confirm": lambda: service.confirm(1),
+        "cancel": lambda: service.cancel(1, "Klienti anuloi", now=NOW),
+        "pick_up": lambda: service.pick_up(1, _handover(50_000), now=NOW),
+        "notes": lambda: service.update_notes(1, "shënim"),
+        "release": lambda: service.release(1),
+        "assign": lambda: service.assign(1, staff, now=NOW),
+    }
+    await calls[action]()
+    assert service.repo.locked == [1]  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------- Dorëzimi para kohe
+
+
+async def test_early_pickup_occupies_the_car_from_handover() -> None:
+    """Përndryshe makina, që është te klienti, mund t'i rezervohej dikujt tjetër."""
+    service, booking, _ = _setup(S.CONFIRMED)
+    early = NOW - timedelta(days=2)
+    await service.pick_up(1, _handover(50_000, at=early), now=early)
+    assert booking.car_period.lower == early
+    assert booking.car_period.upper == NOW + timedelta(days=3)
+    assert booking.period.lower == NOW  # çmimi dhe datat e rezervimit s'ndryshojnë
+    assert service.repo.checked_exclude_id == 1  # type: ignore[attr-defined]
+
+
+async def test_early_pickup_is_rejected_when_someone_else_has_the_car() -> None:
+    service, booking, _ = _setup(S.CONFIRMED)
+    service.repo.taken.append((NOW - timedelta(days=1), NOW))  # type: ignore[attr-defined]
+    early = NOW - timedelta(days=2)
+    with pytest.raises(ConflictError, match="herët"):
+        await service.pick_up(1, _handover(50_000, at=early), now=early)
+    assert (booking.status, booking.car_period.lower) == (S.CONFIRMED, NOW)
+
+
+async def test_handover_times_cannot_be_in_the_future() -> None:
+    """Një kthim "nesër" e mbyllte rezervimin sot dhe e lironte makinën që s'është kthyer."""
+    service, booking, _ = _setup(S.CONFIRMED)
+    later = NOW + timedelta(hours=1)
+    with pytest.raises(DomainError, match="dorëzimit nuk mund të jetë në të ardhmen"):
+        await service.pick_up(1, _handover(50_000, at=later), now=NOW)
+    await service.pick_up(1, _handover(50_000, at=NOW + timedelta(minutes=4)), now=NOW)  # ora
+    with pytest.raises(DomainError, match="kthimit nuk mund të jetë në të ardhmen"):
+        await service.return_car(1, _return(50_100, at=NOW + timedelta(days=1)), now=NOW)
+    assert booking.status is S.ACTIVE
+
+
+async def test_extending_after_early_pickup_keeps_the_car_occupied_from_handover() -> None:
+    service, booking, _ = _setup(S.CONFIRMED)
+    early = NOW - timedelta(days=1)
+    await service.pick_up(1, _handover(50_000, at=early), now=early)
+    await service.reschedule(1, _reschedule(NOW, 5), now=NOW)
+    assert (booking.car_period.lower, booking.car_period.upper) == (early, NOW + timedelta(days=5))
 
 
 # ---------------------------------------------------------------- Kthimi

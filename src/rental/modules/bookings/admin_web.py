@@ -10,7 +10,7 @@ dhe shfaqen rezultatet. Çdo veprim regjistrohet në histori me emrin e punonjë
 """
 
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
+from rental.core import clock
 from rental.core.database import SessionDep
 from rental.core.exceptions import DomainError
 from rental.core.forms import FormField
@@ -88,7 +89,7 @@ def _parse_local(value: str, tz: ZoneInfo) -> datetime | None:
 @router.get("", response_class=HTMLResponse)
 async def dashboard(request: Request, service: PanelServiceDep) -> HTMLResponse:
     tz = _tz(request)
-    now = datetime.now(UTC)
+    now = clock.utcnow()
     today = datetime.combine(now.astimezone(tz).date(), time(0), tzinfo=tz)
     tomorrow = today + timedelta(days=1)
 
@@ -184,7 +185,7 @@ async def _detail_context(
     staff_service: StaffServiceDep,
 ) -> dict[str, Any]:
     tz = _tz(request)
-    now = datetime.now(UTC)
+    now = clock.utcnow()
     # Makinat që mund të zënë vendin e kësaj: të lira në periudhën përkatëse.
     candidates: list[Any] = []
     if booking.status in ALLOWED_FROM["change_car"] | ALLOWED_FROM["swap_car"]:
@@ -372,11 +373,11 @@ async def booking_action(
     try:
         if action == "cakto":  # vetëm superuseri: ia jep rezervimin një punonjësi
             member = await staff_service.get(int(form.get("staff_id") or 0))
-            await service.assign(booking_id, member, now=datetime.now(UTC))
+            await service.assign(booking_id, member, now=clock.utcnow())
             success = f"Rezervimi iu caktua {member.full_name}."
         else:
             handler, success = ACTIONS[action]
-            await handler(service, booking_id, form, _tz(request), datetime.now(UTC))
+            await handler(service, booking_id, form, _tz(request), clock.utcnow())
         message = {"kind": "success", "text": success}
     except (ValidationError, DomainError) as exc:
         # Asgjë nga veprimi i dështuar s'duhet ruajtur (sesioni bën commit në fund).

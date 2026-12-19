@@ -75,11 +75,19 @@ class CarImageService:
             image.sort_order = position
             await self.repo.save(image)
 
-    async def delete(self, car_id: int, image_id: int) -> None:
+    async def delete(self, car_id: int, image_id: int) -> list[str]:
+        """Heq foton nga databaza dhe kthen skedarët që duhen fshirë me `delete_files`.
+
+        Skedarët fshihen PAS commit-it (BackgroundTasks te rruga): nëse commit-i dështon,
+        foto mbetet në galeri me skedarët e saj, në vend që të tregonte skedarë që s'janë.
+        """
         image = await self._get(car_id, image_id)
         await self.repo.delete(image)
-        await self.storage.delete(image.path)
-        await self.storage.delete(image.thumb_path)
+        return [image.path, image.thumb_path]
+
+    async def delete_files(self, paths: Sequence[str]) -> None:
+        for path in paths:
+            await self.storage.delete(path)
 
     async def _get(self, car_id: int, image_id: int) -> CarImage:
         image = await self.repo.get(car_id, image_id)

@@ -105,6 +105,20 @@ def _legs(booking: Booking, end_odometer_km: int, end_fuel_level: int) -> list[L
     return legs
 
 
+# Ora e pajisjes së stafit mund të jetë pak përpara asaj të serverit.
+CLOCK_TOLERANCE = timedelta(minutes=5)
+
+
+def _check_not_future(at: datetime, now: datetime, what: str) -> None:
+    """Dorëzimi, kthimi dhe ndërrimi regjistrojnë diçka që ka ndodhur.
+
+    Një kthim "nesër" e mbyll rezervimin sot dhe e liron makinën, ndërkohë që është
+    ende te klienti; një dorëzim "nesër" e zë makinën nga një moment i gabuar.
+    """
+    if at > now + CLOCK_TOLERANCE:
+        raise DomainError(f"Koha e {what} nuk mund të jetë në të ardhmen.")
+
+
 def _check_handback(booking: Booking, at: datetime, odometer_km: int, what: str) -> None:
     """Makina që klienti ka tani kthehet: koha dhe km s'mund të shkojnë mbrapsht."""
     start_at, start_km, _ = _current_leg_start(booking)
@@ -119,6 +133,7 @@ def _check_handback(booking: Booking, at: datetime, odometer_km: int, what: str)
 
 class BookingAdminRepositoryProtocol(Protocol):
     async def get(self, booking_id: int) -> Booking | None: ...
+    async def get_for_update(self, booking_id: int) -> Booking | None: ...
     async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]: ...
     async def save(self, booking: Booking) -> Booking: ...
     async def is_car_available(
@@ -169,6 +184,13 @@ class BookingAdminService:
             raise NotFoundError("Rezervimi nuk u gjet.")
         return booking
 
+    async def _get_locked(self, booking_id: int) -> Booking:
+        """Për çdo veprim që e ndryshon rezervimin: rreshti bllokohet deri në commit."""
+        booking = await self.repo.get_for_update(booking_id)
+        if booking is None:
+            raise NotFoundError("Rezervimi nuk u gjet.")
+        return booking
+
     async def confirm(self, booking_id: int) -> Booking:
         booking = await self._get_for("confirm", booking_id)
         booking.status = S.CONFIRMED
@@ -187,8 +209,22 @@ class BookingAdminService:
 
     async def pick_up(self, booking_id: int, data: HandoverIn, *, now: datetime) -> Booking:
         booking = await self._get_for("pick_up", booking_id)
+        picked_up_at = data.at or now
+        _check_not_future(picked_up_at, now, "dorëzimit")
+        car_since = booking.car_period.lower if booking.car_period else None
+        if car_since is not None and picked_up_at < car_since:
+            # Klienti e merr makinën para orës së rezervuar: makina zihet që nga dorëzimi,
+            # përndryshe dikush tjetër mund ta rezervonte në atë hapësirë.
+            if not await self.repo.is_car_available(
+                booking.car_id, picked_up_at, car_since, exclude_id=booking.id
+            ):
+                raise ConflictError(
+                    "Makina është e rezervuar nga dikush tjetër para orës së marrjes; "
+                    "s'mund të dorëzohet kaq herët."
+                )
+            booking.car_period = Range(picked_up_at, booking.car_period.upper, bounds="[)")
         booking.status = S.ACTIVE
-        booking.picked_up_at = data.at or now
+        booking.picked_up_at = picked_up_at
         booking.pickup_odometer_km = data.odometer_km
         booking.pickup_fuel_level = data.fuel_level
         await self.fleet.record_odometer(booking.car_id, data.odometer_km)
@@ -198,6 +234,7 @@ class BookingAdminService:
     async def return_car(self, booking_id: int, data: ReturnIn, *, now: datetime) -> Booking:
         booking = await self._get_for("return_car", booking_id)
         returned_at = data.at or now
+        _check_not_future(returned_at, now, "kthimit")
         _check_handback(booking, returned_at, data.odometer_km, "kthimit")
 
         # Km dhe karburanti llogariten për çdo makinë (nëse u ndërrua gjatë qerasë).
@@ -237,6 +274,7 @@ class BookingAdminService:
         """Ndërrim gjatë qerasë: kthehet makina aktuale dhe jepet një tjetër."""
         booking = await self._get_for("swap_car", booking_id)
         at = data.at or now
+        _check_not_future(at, now, "ndërrimit")
         if data.car_id == booking.car_id:
             raise DomainError("Klienti e ka tashmë këtë makinë.")
         if at >= booking.return_at:
@@ -305,7 +343,12 @@ class BookingAdminService:
         elif data.pickup_at < now:
             raise DomainError("Koha e marrjes nuk mund të jetë në të kaluarën.")
 
-        car_since = booking.car_period.lower if booking.swaps else data.pickup_at
+        # Makina zihet nga marrja e planifikuar; por pas një ndërrimi gjatë qerasë ose një
+        # dorëzimi para kohe, nga ai moment (ruhet te car_period).
+        if booking.swaps or booking.status is S.ACTIVE:
+            car_since = booking.car_period.lower
+        else:
+            car_since = data.pickup_at
         assert car_since is not None  # noqa: S101
         available = await self.repo.is_car_available(
             booking.car_id, car_since, data.return_at, exclude_id=booking.id
@@ -391,7 +434,7 @@ class BookingAdminService:
     def _notify_customer(booking: Booking, kind: EmailKind) -> None:
         customer = booking.customer
         if customer is not None:  # në teste pa databazë mund të mungojë
-            queue_email(booking, kind, customer.email, customer.language)
+            queue_email(booking, kind, customer.email, booking.language)
 
     def _record(self, booking: Booking, action: str, details: str | None = None) -> None:
         """Shton një rresht në historinë e rezervimit (kush, çfarë, kur)."""
@@ -415,7 +458,7 @@ class BookingAdminService:
         return sum((item.total for item in booking.extras), Decimal(0))
 
     async def update_notes(self, booking_id: int, internal_notes: str | None) -> Booking:
-        booking = await self.get(booking_id)
+        booking = await self._get_locked(booking_id)
         self._check_manager(booking)
         booking.internal_notes = internal_notes
         self._record(booking, "notes_updated")
@@ -452,7 +495,7 @@ class BookingAdminService:
 
     async def release(self, booking_id: int) -> Booking:
         """Përgjegjësi e liron (ose superuseri), që ta marrë dikush tjetër."""
-        booking = await self.get(booking_id)
+        booking = await self._get_locked(booking_id)
         if booking.assigned_staff_id is None:
             return booking
         self._check_manager(booking)
@@ -467,7 +510,7 @@ class BookingAdminService:
             raise ForbiddenError("Vetëm superuseri mund t'ia caktojë rezervimin dikujt tjetër.")
         if not staff.is_active:
             raise DomainError("Llogaria e këtij punonjësi është e çaktivizuar.")
-        booking = await self.get(booking_id)
+        booking = await self._get_locked(booking_id)
         if booking.status not in CLAIMABLE:
             raise ConflictError("Rezervimi është mbyllur; s'ka çfarë të menaxhohet.")
         booking.assigned_staff_id, booking.assigned_staff, booking.assigned_at = (
@@ -479,7 +522,7 @@ class BookingAdminService:
         return await self.repo.save(booking)
 
     async def _get_for(self, action: str, booking_id: int) -> Booking:
-        booking = await self.get(booking_id)
+        booking = await self._get_locked(booking_id)
         self._check_manager(booking)
         if booking.status not in ALLOWED_FROM[action]:
             raise ConflictError(

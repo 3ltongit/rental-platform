@@ -1,17 +1,20 @@
-from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
-from rental.core.security import AdminDep
+from rental.core import clock
+from rental.core.security import AdminDep, api_key_header, require_admin
 from rental.modules.bookings.deps import (
     BookingAdminServiceDep,
     BookingServiceDep,
     ExtraServiceDep,
+    check_booking_rate,
+    record_booking,
 )
+from rental.modules.bookings.models import BookingSource
 from rental.modules.bookings.schemas import (
     BookingAdminRead,
-    BookingCreate,
+    BookingCreateIn,
     BookingFilters,
     BookingNotesIn,
     BookingPage,
@@ -31,8 +34,23 @@ router = APIRouter(prefix="/bookings", tags=["bookings"])
 
 
 @router.post("", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
-async def create_booking(data: BookingCreate, service: BookingServiceDep) -> BookingRead:
-    return BookingRead.model_validate(await service.create_booking(data, now=datetime.now(UTC)))
+async def create_booking(
+    request: Request,
+    data: BookingCreateIn,
+    service: BookingServiceDep,
+    api_key: Annotated[str | None, Depends(api_key_header)],
+) -> BookingRead:
+    """Publike (aplikacioni). Me X-API-Key: pa kufizim dhe me `source` (telefon, zyrë)."""
+    staff = api_key is not None or data.source is not None
+    if staff:
+        require_admin(request, api_key)  # 401 kur çelësi mungon ose është i gabuar
+    else:
+        check_booking_rate(request)
+    source = data.source or BookingSource.APP
+    booking = await service.create_booking(data, source=source, now=clock.utcnow())
+    if not staff:
+        record_booking(request)
+    return BookingRead.model_validate(booking)
 
 
 # ---------------------------------------------------------------- Katalogu i shtesave
@@ -89,7 +107,7 @@ async def confirm_booking(booking_id: int, service: BookingAdminServiceDep) -> B
 async def cancel_booking(
     booking_id: int, data: CancelIn, service: BookingAdminServiceDep
 ) -> BookingAdminRead:
-    booking = await service.cancel(booking_id, data.reason, now=datetime.now(UTC))
+    booking = await service.cancel(booking_id, data.reason, now=clock.utcnow())
     return BookingAdminRead.model_validate(booking)
 
 
@@ -97,7 +115,7 @@ async def cancel_booking(
 async def pick_up_car(
     booking_id: int, data: HandoverIn, service: BookingAdminServiceDep
 ) -> BookingAdminRead:
-    booking = await service.pick_up(booking_id, data, now=datetime.now(UTC))
+    booking = await service.pick_up(booking_id, data, now=clock.utcnow())
     return BookingAdminRead.model_validate(booking)
 
 
@@ -105,7 +123,7 @@ async def pick_up_car(
 async def return_car(
     booking_id: int, data: ReturnIn, service: BookingAdminServiceDep
 ) -> BookingAdminRead:
-    booking = await service.return_car(booking_id, data, now=datetime.now(UTC))
+    booking = await service.return_car(booking_id, data, now=clock.utcnow())
     return BookingAdminRead.model_validate(booking)
 
 
@@ -113,7 +131,7 @@ async def return_car(
 async def reschedule_booking(
     booking_id: int, data: RescheduleIn, service: BookingAdminServiceDep
 ) -> BookingAdminRead:
-    booking = await service.reschedule(booking_id, data, now=datetime.now(UTC))
+    booking = await service.reschedule(booking_id, data, now=clock.utcnow())
     return BookingAdminRead.model_validate(booking)
 
 
@@ -121,7 +139,7 @@ async def reschedule_booking(
 async def change_booking_car(
     booking_id: int, data: ChangeCarIn, service: BookingAdminServiceDep
 ) -> BookingAdminRead:
-    booking = await service.change_car(booking_id, data, now=datetime.now(UTC))
+    booking = await service.change_car(booking_id, data, now=clock.utcnow())
     return BookingAdminRead.model_validate(booking)
 
 
@@ -129,7 +147,7 @@ async def change_booking_car(
 async def swap_booking_car(
     booking_id: int, data: SwapCarIn, service: BookingAdminServiceDep
 ) -> BookingAdminRead:
-    booking = await service.swap_car(booking_id, data, now=datetime.now(UTC))
+    booking = await service.swap_car(booking_id, data, now=clock.utcnow())
     return BookingAdminRead.model_validate(booking)
 
 

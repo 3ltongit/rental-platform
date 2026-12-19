@@ -35,7 +35,6 @@ class BookingCreate(BaseModel):
     extras: list[ExtraChoice] = Field(default_factory=list, max_length=20)
     flight_number: str | None = Field(default=None, max_length=20)
     notes: str | None = Field(default=None, max_length=2000)
-    source: BookingSource = BookingSource.WEB
 
     @model_validator(mode="after")
     def check_input(self) -> "BookingCreate":
@@ -45,6 +44,13 @@ class BookingCreate(BaseModel):
         if len(ids) != len(set(ids)):
             raise ValueError("E njëjta shtesë është zgjedhur dy herë.")
         return self
+
+
+class BookingCreateIn(BookingCreate):
+    """Hyrja e API-së. `source` (p.sh. "phone", "office") vetëm me X-API-Key: përndryshe
+    kushdo do ta paraqiste rezervimin e tij si të regjistruar nga zyra."""
+
+    source: BookingSource | None = None
 
 
 class BookingExtraRead(BaseModel):
@@ -172,6 +178,10 @@ class BookingAdminRead(BookingRead):
     created_at: datetime
     car: CarSummary
     customer: CustomerRead
+    # Kontakti i dhënë për këtë rezervim (mund të ndryshojë nga ai i klientit).
+    contact_name: str
+    contact_phone: str
+    language: str
     driver_name: str
     driver_birth_date: date
     driver_license_number: str

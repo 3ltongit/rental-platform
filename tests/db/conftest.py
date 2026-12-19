@@ -92,6 +92,26 @@ async def api(app: FastAPI) -> AsyncIterator[AsyncClient]:
         yield c
 
 
+class FakeClock:
+    """Ora e aplikacionit në teste: `clock.at(...)` e çon përpara (p.sh. për kthimin)."""
+
+    def __init__(self) -> None:
+        self.now: datetime | None = None  # None = ora e vërtetë
+
+    def at(self, moment: datetime) -> None:
+        self.now = moment
+
+    def __call__(self) -> datetime:
+        return self.now or datetime.now(UTC)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    fake = FakeClock()
+    monkeypatch.setattr("rental.core.clock.utcnow", fake)
+    return fake
+
+
 # ---------------------------------------------------------------- Ndihmës për të dhënat
 
 

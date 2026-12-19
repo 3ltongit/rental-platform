@@ -15,6 +15,8 @@ from rental.core.database import create_engine, create_sessionmaker
 from rental.core.email import create_sender
 from rental.core.exceptions import register_exception_handlers
 from rental.core.i18n import LanguageMiddleware, build_translators
+from rental.core.logs import configure_logging
+from rental.core.ratelimit import RateLimiter
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
 from rental.modules.bookings import admin_web as bookings_admin_web
 from rental.modules.bookings import api as bookings_api
@@ -29,6 +31,7 @@ from rental.modules.staff.auth import register_auth
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    configure_logging(settings.log_level)
     engine = create_engine(settings.database_url, echo=settings.debug)
     sessionmaker = create_sessionmaker(engine)
 
@@ -76,6 +79,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker
     app.state.email_sender = create_sender(settings)  # testet e zëvendësojnë
+    app.state.booking_limiter = (
+        RateLimiter(settings.booking_rate_limit, window=3600)
+        if settings.booking_rate_limit
+        else None
+    )
     app.state.translators = build_translators(
         settings.site_languages, settings.default_language, settings.branding_dir
     )

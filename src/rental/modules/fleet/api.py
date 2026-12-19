@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, Request, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import TypeAdapter, ValidationError
 
@@ -157,5 +157,8 @@ async def update_car_image(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[AdminDep],
 )
-async def delete_car_image(car_id: int, image_id: int, service: CarImageServiceDep) -> None:
-    await service.delete(car_id, image_id)
+async def delete_car_image(
+    car_id: int, image_id: int, service: CarImageServiceDep, background: BackgroundTasks
+) -> None:
+    # Skedarët fshihen pasi të jetë dërguar përgjigjja, pra pas commit-it.
+    background.add_task(service.delete_files, await service.delete(car_id, image_id))

@@ -25,7 +25,7 @@ async def test_returning_customer_is_recognised_by_email() -> None:
 
 async def test_blacklisted_customer_cannot_book() -> None:
     repo = FakeCustomerRepository()
-    await repo.add(
+    await repo.add_or_get(
         Customer(
             email="arta@example.com", full_name="A", phone="1", language="sq", is_blacklisted=True
         )

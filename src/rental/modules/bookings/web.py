@@ -10,7 +10,7 @@ Rrjedha:
 
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -21,11 +21,17 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.datastructures import FormData
 
+from rental.core import clock
 from rental.core.exceptions import DomainError, NotFoundError
 from rental.core.i18n import localized_path, request_lang, translate_error
 from rental.core.templates import is_htmx
-from rental.modules.bookings.deps import BookingServiceDep, ExtraServiceDep
-from rental.modules.bookings.models import Extra
+from rental.modules.bookings.deps import (
+    BookingServiceDep,
+    ExtraServiceDep,
+    check_booking_rate,
+    record_booking,
+)
+from rental.modules.bookings.models import BookingSource, Extra
 from rental.modules.bookings.pricing import calculate_price
 from rental.modules.bookings.schemas import BookingCreate, ExtraChoice
 from rental.modules.fleet.deps import CategoryServiceDep, LocationServiceDep
@@ -161,7 +167,7 @@ async def cars_page(
     vende: int = 0,
     rendit: str = "cmimi",
 ) -> HTMLResponse:
-    now = datetime.now(UTC)
+    now = clock.utcnow()
     period = _period(nga, deri, _tz(request), now)
     filters = CarFilters(kategoria, transmisioni, karburanti, max(0, vende), rendit)
     all_cars = list(await service.fleet.list_cars())
@@ -225,7 +231,7 @@ async def home(
                 "cover": cover,
             }
         )
-    nga, deri = _default_period(_tz(request), datetime.now(UTC))
+    nga, deri = _default_period(_tz(request), clock.utcnow())
     context = {
         "featured": featured,
         "category_cards": category_cards,
@@ -259,7 +265,7 @@ async def car_page(
         return RedirectResponse(f"{target}{query}", status_code=status.HTTP_301_MOVED_PERMANENTLY)
 
     if not nga or not deri:
-        nga, deri = _default_period(_tz(request), datetime.now(UTC))
+        nga, deri = _default_period(_tz(request), clock.utcnow())
     similar = [
         other
         for other in await service.fleet.list_cars()
@@ -309,7 +315,7 @@ async def booking_page(
 ) -> HTMLResponse:
     car = await service.fleet.get_car(car_id)
     if not nga or not deri:
-        nga, deri = _default_period(_tz(request), datetime.now(UTC))
+        nga, deri = _default_period(_tz(request), clock.utcnow())
     state = FormState(values={"nga": nga, "deri": deri})
     context = await _form_context(car, state, extras, locations)
     return _templates(request).TemplateResponse(request, "booking/page.html", context)
@@ -336,7 +342,7 @@ async def booking_quote(
 ) -> HTMLResponse:
     """Çmimi live: thirret nga HTMX sa herë ndryshon formulari."""
     form = await request.form()
-    now = datetime.now(UTC)
+    now = clock.utcnow()
     period = _period(str(form.get("nga", "")), str(form.get("deri", "")), _tz(request), now)
     context: dict[str, Any] = {"quote": None, "error": period.error}
     if period.valid:
@@ -378,7 +384,7 @@ async def booking_submit(
             FormState(values, message="Kërkesa u refuzua."), status.HTTP_400_BAD_REQUEST
         )
 
-    now = datetime.now(UTC)
+    now = clock.utcnow()
     period = _period(values.get("nga", ""), values.get("deri", ""), _tz(request), now)
     if period.error:
         return await form_again(
@@ -416,11 +422,13 @@ async def booking_submit(
         )
 
     try:
-        booking = await service.create_booking(data, now=now)
+        check_booking_rate(request)
+        booking = await service.create_booking(data, source=BookingSource.WEB, now=now)
     except DomainError as exc:
         return await form_again(
             FormState(values, message=translate_error(request, exc)), exc.status_code
         )
+    record_booking(request)
 
     context = {"booking": booking, "car": car, "email": data.customer.email}
     return templates.TemplateResponse(request, "booking/_confirmed.html", context)

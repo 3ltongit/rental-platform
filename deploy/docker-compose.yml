@@ -1,7 +1,16 @@
 # Instalimi te serveri i një klienti.
-# Në server duhen vetëm: ky skedar, Caddyfile, .env dhe dosja branding/.
+# Në server duhen vetëm: ky skedar, Caddyfile, backup.sh, .env dhe dosja branding/.
+
+# Log-et e kontejnerëve rrotullohen (përndryshe rriten pa kufi dhe mbushin diskun).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   app:
+    logging: *logging
     # CI publikon vetëm tag-e versionesh (v1.2.3), jo :latest -> versioni duhet dhënë.
     image: ${RENTAL_IMAGE:?vendose te .env}
     env_file: .env
@@ -17,6 +26,7 @@ services:
     restart: unless-stopped
 
   db:
+    logging: *logging
     image: postgres:17
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-rental}
@@ -30,7 +40,32 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Kopje e databazës dhe e fotove çdo 24 orë te ./backups (shih backup.sh dhe README).
+  backup:
+    logging: *logging
+    image: postgres:17 # i njëjti version si db: pg_dump duhet të përputhet
+    command: ["sh", "/backup.sh", "--loop"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rental}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?vendose te .env}
+      POSTGRES_DB: ${POSTGRES_DB:-rental}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+      - media:/media:ro
+    healthcheck:
+      # "unhealthy" te `docker compose ps` kur kopja e fundit është më e vjetër se 26 orë.
+      test: ["CMD-SHELL", "find /backups -name 'db-*.dump' -mmin -1560 | grep -q ."]
+      interval: 1h
+      start_period: 10m
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   caddy:
+    logging: *logging
     image: caddy:2
     ports: ["80:80", "443:443"]
     environment:

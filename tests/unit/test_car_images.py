@@ -159,14 +159,17 @@ async def test_update_image_order_and_alt(tmp_path: Path) -> None:
     assert (image.sort_order, image.alt) == (5, {"sq": "Brenda"})
 
 
-async def test_delete_image_removes_row_and_file(tmp_path: Path) -> None:
+async def test_delete_image_removes_row_then_files_separately(tmp_path: Path) -> None:
+    """Skedarët s'preken derisa rruga të thërrasë delete_files (pas commit-it)."""
     repo = FakeImageRepository()
     service = _service(tmp_path, repo)
     image = await service.add(1, PROCESSED, alt=None, sort_order=None)
-    await service.delete(1, image.id)
+    paths = await service.delete(1, image.id)
     assert repo.images == {}
-    assert not (tmp_path / image.path).exists()
-    assert not (tmp_path / image.thumb_path).exists()
+    assert paths == [image.path, image.thumb_path]
+    assert all((tmp_path / p).exists() for p in paths)  # commit-i mund të dështojë ende
+    await service.delete_files(paths)
+    assert not any((tmp_path / p).exists() for p in paths)
 
 
 async def test_image_of_another_car_is_not_found(tmp_path: Path) -> None:

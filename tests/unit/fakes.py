@@ -44,7 +44,9 @@ class FakeCustomerRepository:
     async def get_by_email(self, email: str) -> Customer | None:
         return self.customers.get(email)
 
-    async def add(self, customer: Customer) -> Customer:
+    async def add_or_get(self, customer: Customer) -> Customer:
+        if customer.email in self.customers:
+            return self.customers[customer.email]
         customer.id = len(self.customers) + 1
         self.customers[customer.email] = customer
         return customer

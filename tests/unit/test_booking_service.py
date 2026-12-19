@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from rental.core.exceptions import ConflictError, DomainError, NotFoundError
-from rental.modules.bookings.models import Booking, Extra, ExtraPricing
+from rental.modules.bookings.models import Booking, BookingSource, Extra, ExtraPricing
 from rental.modules.bookings.repository import DuplicateReferenceError
 from rental.modules.bookings.schemas import BookingCreate, BookingRead
 from rental.modules.bookings.service import BookingService, location_fees
@@ -18,6 +18,7 @@ from tests.unit.fakes import FakeCarRepository, FakeCustomerRepository
 
 NOW = datetime(2027, 6, 1, 8, 0, tzinfo=UTC)
 PICKUP = datetime(2027, 6, 2, 10, 0, tzinfo=UTC)
+WEB = BookingSource.WEB
 
 
 class FakeBookingRepository:
@@ -104,7 +105,7 @@ def _data(**overrides: object) -> BookingCreate:
 async def test_booking_is_priced_and_saved() -> None:
     repo = FakeBookingRepository()
     booking = await _service(repo).create_booking(
-        _data(pickup_location_id=1, extras=[{"extra_id": 1, "quantity": 2}]), now=NOW
+        _data(pickup_location_id=1, extras=[{"extra_id": 1, "quantity": 2}]), source=WEB, now=NOW
     )
     # 3 ditë x 40 + 20 aeroporti + 2 karrige x 5 € x 3 ditë
     assert (booking.base_price, booking.location_fees, booking.extras_total) == (
@@ -121,46 +122,69 @@ async def test_booking_is_priced_and_saved() -> None:
 async def test_pickup_in_the_past_is_rejected() -> None:
     with pytest.raises(DomainError):
         await _service(FakeBookingRepository()).create_booking(
-            _data(pickup_at=NOW - timedelta(hours=1)), now=NOW
+            _data(pickup_at=NOW - timedelta(hours=1)), source=WEB, now=NOW
         )
+
+
+async def test_booking_too_far_ahead_is_rejected() -> None:
+    later = NOW + timedelta(days=366)
+    with pytest.raises(DomainError, match="365 ditë përpara"):
+        await _service(FakeBookingRepository()).create_booking(
+            _data(pickup_at=later, return_at=later + timedelta(days=2)), source=WEB, now=NOW
+        )
+
+
+async def test_booking_longer_than_limit_is_rejected() -> None:
+    """Pa kufi, një rezervim 10-vjeçar (197.100 €) e bllokonte makinën."""
+    service = _service(FakeBookingRepository())
+    ok = await service.quote(1, PICKUP, PICKUP + timedelta(days=90), now=NOW)
+    assert ok.price.days == 90
+    with pytest.raises(DomainError, match="deri në 90 ditë"):
+        await service.quote(1, PICKUP, PICKUP + timedelta(days=91), now=NOW)
 
 
 async def test_too_young_driver_is_rejected() -> None:
     driver = _data().driver.model_copy(update={"birth_date": date(2007, 1, 1)})
     with pytest.raises(DomainError, match="21 vjeç"):
-        await _service(FakeBookingRepository()).create_booking(_data(driver=driver), now=NOW)
+        await _service(FakeBookingRepository()).create_booking(
+            _data(driver=driver), source=WEB, now=NOW
+        )
 
 
 async def test_too_new_license_is_rejected() -> None:
     driver = _data().driver.model_copy(update={"license_issued_on": date(2026, 1, 1)})
     with pytest.raises(DomainError, match="Patenta"):
-        await _service(FakeBookingRepository()).create_booking(_data(driver=driver), now=NOW)
+        await _service(FakeBookingRepository()).create_booking(
+            _data(driver=driver), source=WEB, now=NOW
+        )
 
 
 async def test_unknown_pickup_location_is_rejected() -> None:
     with pytest.raises(NotFoundError):
         await _service(FakeBookingRepository()).create_booking(
-            _data(pickup_location_id=99), now=NOW
+            _data(pickup_location_id=99), source=WEB, now=NOW
         )
 
 
 async def test_unknown_extra_is_rejected() -> None:
     with pytest.raises(NotFoundError):
         await _service(FakeBookingRepository()).create_booking(
-            _data(extras=[{"extra_id": 99}]), now=NOW
+            _data(extras=[{"extra_id": 99}]), source=WEB, now=NOW
         )
 
 
 async def test_too_many_extras_are_rejected() -> None:
     with pytest.raises(DomainError, match="deri në 2"):
         await _service(FakeBookingRepository()).create_booking(
-            _data(extras=[{"extra_id": 1, "quantity": 3}]), now=NOW
+            _data(extras=[{"extra_id": 1, "quantity": 3}]), source=WEB, now=NOW
         )
 
 
 async def test_taken_car_is_rejected() -> None:
     with pytest.raises(ConflictError):
-        await _service(FakeBookingRepository(available=False)).create_booking(_data(), now=NOW)
+        await _service(FakeBookingRepository(available=False)).create_booking(
+            _data(), source=WEB, now=NOW
+        )
 
 
 async def test_naive_datetime_is_rejected() -> None:
@@ -170,7 +194,7 @@ async def test_naive_datetime_is_rejected() -> None:
 
 async def test_reference_collision_retries_with_new_reference() -> None:
     repo = FakeBookingRepository(taken_references=2)
-    booking = await _service(repo).create_booking(_data(), now=NOW)
+    booking = await _service(repo).create_booking(_data(), source=WEB, now=NOW)
     assert repo.added == [booking]
     assert len(set(repo.tried_references)) == 3  # çdo provë me referencë të re
 
@@ -178,13 +202,13 @@ async def test_reference_collision_retries_with_new_reference() -> None:
 async def test_gives_up_after_too_many_collisions() -> None:
     repo = FakeBookingRepository(taken_references=100)
     with pytest.raises(RuntimeError):
-        await _service(repo).create_booking(_data(), now=NOW)
+        await _service(repo).create_booking(_data(), source=WEB, now=NOW)
     assert len(repo.tried_references) == 5
 
 
 async def test_api_response_shows_full_price_breakdown() -> None:
     booking = await _service(FakeBookingRepository()).create_booking(
-        _data(extras=[{"extra_id": 1}]), now=NOW
+        _data(extras=[{"extra_id": 1}]), source=WEB, now=NOW
     )
     booking.extras[0].extra_id = 1
     read = BookingRead.model_validate(booking)
@@ -218,7 +242,7 @@ async def test_admin_response_includes_car_customer_and_driver() -> None:
     from rental.modules.customers.models import Customer
 
     service = _service(FakeBookingRepository())
-    booking = await service.create_booking(_data(flight_number="W6 4321"), now=NOW)
+    booking = await service.create_booking(_data(flight_number="W6 4321"), source=WEB, now=NOW)
     # Në databazë këto i mbush SQLAlchemy; këtu i vendosim me dorë.
     booking.car = await service.fleet.get_car(1)
     booking.customer = Customer(
@@ -239,3 +263,38 @@ async def test_admin_response_includes_car_customer_and_driver() -> None:
         "AL123456",
     )
     assert read.flight_number == "W6 4321"
+
+
+async def test_booking_keeps_its_own_contact_and_language() -> None:
+    repo = FakeBookingRepository()
+    data = _data()
+    data.customer.language = "en"
+    booking = await _service(repo).create_booking(data, source=WEB, now=NOW)
+    assert (booking.contact_name, booking.contact_phone, booking.language) == (
+        "Arta Hoxha",
+        "+355691234567",
+        "en",
+    )
+    assert booking.emails[0].language == "en"
+
+
+async def test_strangers_booking_does_not_overwrite_existing_customer() -> None:
+    """Kushdo që di emailin e dikujt s'duhet t'i ndryshojë emrin/telefonin."""
+    repo = FakeBookingRepository()
+    service = _service(repo)
+    first = await service.create_booking(_data(), source=WEB, now=NOW)
+    later = PICKUP + timedelta(days=10)
+    second = await service.create_booking(
+        _data(
+            pickup_at=later,
+            return_at=later + timedelta(days=1),
+            customer={"email": "ARTA@example.com", "full_name": "Sulmues", "phone": "+000000000"},
+        ),
+        source=WEB,
+        now=NOW,
+    )
+    assert first.customer_id == second.customer_id
+    customer = await service.customers.repo.get_by_email("arta@example.com")
+    assert customer is not None
+    assert (customer.full_name, customer.phone) == ("Arta Hoxha", "+355691234567")
+    assert (first.contact_name, second.contact_name) == ("Arta Hoxha", "Sulmues")

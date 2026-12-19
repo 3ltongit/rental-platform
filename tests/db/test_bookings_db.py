@@ -12,7 +12,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from rental.modules.bookings import service as booking_service
 from rental.modules.bookings.jobs import expire_pending_bookings
-from tests.db.conftest import book, future, iso, make_car, make_category, make_location, ok
+from tests.db.conftest import (
+    FakeClock,
+    book,
+    future,
+    iso,
+    make_car,
+    make_category,
+    make_location,
+    ok,
+)
 
 pytestmark = pytest.mark.db
 
@@ -28,7 +37,7 @@ def _dt(value: str) -> datetime:
 # ---------------------------------------------------------------- Rrjedha e plotë
 
 
-async def test_full_booking_lifecycle_with_fees(api: AsyncClient) -> None:
+async def test_full_booking_lifecycle_with_fees(api: AsyncClient, clock: FakeClock) -> None:
     category_id = await make_category(api)
     airport = await make_location(api, fee="20")
     seat = ok(
@@ -73,11 +82,13 @@ async def test_full_booking_lifecycle_with_fees(api: AsyncClient) -> None:
     booking_id = created["id"]
     base = f"/api/v1/bookings/{booking_id}"
     ok(await api.post(f"{base}/confirm"))
+    clock.at(start)  # dorëzimi dhe kthimi s'regjistrohen dot në të ardhmen
     ok(
         await api.post(
             f"{base}/pickup", json={"odometer_km": 10_000, "fuel_level": 100, "at": iso(start)}
         )
     )
+    clock.at(start + timedelta(days=3, hours=2))
     returned = ok(
         await api.post(
             f"{base}/return",
@@ -108,6 +119,35 @@ async def test_returning_customer_is_reused(api: AsyncClient) -> None:
     assert detail[0]["customer"]["id"] == detail[1]["customer"]["id"]
 
 
+async def test_stranger_cannot_overwrite_customer_contact(api: AsyncClient) -> None:
+    """Kushdo që di emailin bën rezervim, por emri/telefoni i klientit s'ndryshojnë."""
+    car_id = await _car(api)
+    first = ok(await book(api, car_id, future(0), 1), 201)
+    body = {"email": "arta@example.com", "full_name": "Sulmues", "phone": "+000000000"}
+    second = ok(await book(api, car_id, future(5), 1, customer=body), 201)
+    old, new = [ok(await api.get(f"/api/v1/bookings/{b['id']}")) for b in (first, second)]
+    assert (old["customer"]["full_name"], old["customer"]["phone"]) == (
+        "Arta Hoxha",
+        "+355691234567",
+    )
+    assert (old["contact_name"], old["contact_phone"]) == ("Arta Hoxha", "+355691234567")
+    assert (new["contact_name"], new["contact_phone"]) == ("Sulmues", "+000000000")
+
+
+async def test_new_customer_in_two_concurrent_bookings(
+    api: AsyncClient, engine: AsyncEngine
+) -> None:
+    """I njëjti email i ri në dy rezervime njëkohësisht: s'ka 500, një klient i vetëm."""
+    cars = [await _car(api, plate) for plate in ("AA111AA", "BB222BB", "CC333CC")]
+    responses = await asyncio.gather(
+        *(book(api, car_id, future(0), 1, email="ri@example.com") for car_id in cars)
+    )
+    assert [r.status_code for r in responses] == [201, 201, 201], [r.text for r in responses]
+    async with engine.connect() as conn:
+        count = await conn.scalar(text("SELECT count(*) FROM customers"))
+    assert count == 1
+
+
 # ---------------------------------------------------------------- Mbivendosjet
 
 
@@ -131,6 +171,65 @@ async def test_concurrent_bookings_only_one_wins(api: AsyncClient, engine: Async
     async with engine.connect() as conn:
         count = await conn.scalar(text("SELECT count(*) FROM bookings"))
     assert count == 1
+
+
+async def test_concurrent_cancel_and_pickup_only_one_wins(api: AsyncClient) -> None:
+    """FOR UPDATE: veprimi i dytë pret dhe sheh statusin e ri.
+
+    Pa të, të dy kalonin dhe rezervimi mbetej "active" me cancelled_at (ose anasjelltas),
+    dhe klienti merrte email anulimi për një makinë që e kishte marrë.
+    """
+    car_id = await _car(api)
+    for day in range(5):
+        booking_id = ok(await book(api, car_id, future(day * 3), 1), 201)["id"]
+        base = f"/api/v1/bookings/{booking_id}"
+        cancel, pickup = await asyncio.gather(
+            api.post(f"{base}/cancel", json={"reason": "Test"}),
+            api.post(f"{base}/pickup", json={"odometer_km": 1, "fuel_level": 100}),
+        )
+        assert sorted([cancel.status_code, pickup.status_code]) == [200, 409]
+        detail = ok(await api.get(base))
+        if cancel.status_code == 200:
+            assert (detail["status"], detail["picked_up_at"]) == ("cancelled", None)
+        else:
+            assert (detail["status"], detail["cancelled_at"]) == ("active", None)
+
+
+async def test_double_confirm_sends_one_email(api: AsyncClient, engine: AsyncEngine) -> None:
+    car_id = await _car(api)
+    booking_id = ok(await book(api, car_id, future(0), 1), 201)["id"]
+    responses = await asyncio.gather(
+        *(api.post(f"/api/v1/bookings/{booking_id}/confirm") for _ in range(3))
+    )
+    assert sorted(r.status_code for r in responses) == [200, 409, 409]
+    async with engine.connect() as conn:
+        emails = await conn.scalar(
+            text("SELECT count(*) FROM outbound_emails WHERE kind = 'booking_confirmed'")
+        )
+    assert emails == 1
+
+
+async def test_early_pickup_blocks_the_car_until_planned_start(api: AsyncClient) -> None:
+    car_id = await _car(api)
+    start = future(10)
+    booking_id = ok(await book(api, car_id, start, 2), 201)["id"]
+    ok(
+        await api.post(
+            f"/api/v1/bookings/{booking_id}/pickup", json={"odometer_km": 1, "fuel_level": 100}
+        )
+    )
+    # Makina është te klienti që sot: s'mund t'i rezervohet dikujt tjetër para datës.
+    assert (await book(api, car_id, future(2), 3, email="tjeter@example.com")).status_code == 409
+
+
+async def test_early_pickup_is_refused_when_car_is_booked_before(api: AsyncClient) -> None:
+    car_id = await _car(api)
+    ok(await book(api, car_id, future(2), 2, email="tjeter@example.com"), 201)
+    booking_id = ok(await book(api, car_id, future(10), 2), 201)["id"]
+    response = await api.post(
+        f"/api/v1/bookings/{booking_id}/pickup", json={"odometer_km": 1, "fuel_level": 100}
+    )
+    assert response.status_code == 409, response.text
 
 
 # ---------------------------------------------------------------- Savepoint-et
@@ -232,6 +331,19 @@ async def test_admin_list_filters(api: AsyncClient) -> None:
 # ---------------------------------------------------------------- Ndryshimet e rezervimit
 
 
+async def test_search_treats_wildcards_literally(api: AsyncClient) -> None:
+    car_id = await _car(api)
+    ok(await book(api, car_id, future(0), 1, email="ana_k@example.com"), 201)
+    ok(await book(api, car_id, future(5), 1, email="anaxk@example.com"), 201)
+
+    async def total(q: str) -> int:
+        return int(ok(await api.get("/api/v1/bookings", params={"q": q}))["total"])
+
+    assert await total("%%") == 0  # më parë: të gjitha rezervimet
+    assert await total("ana_k") == 1  # "_" s'përputhet me "x"
+    assert await total("ana") == 2
+
+
 async def test_reschedule_within_own_period_and_conflict(api: AsyncClient) -> None:
     car_id = await _car(api)
     first = ok(await book(api, car_id, future(0), 3), 201)
@@ -259,7 +371,9 @@ async def test_change_car_before_pickup(api: AsyncClient) -> None:
     assert (await book(api, tiguan, future(1), 1)).status_code == 409
 
 
-async def test_swap_during_rental_blocks_new_car_only_from_swap_time(api: AsyncClient) -> None:
+async def test_swap_during_rental_blocks_new_car_only_from_swap_time(
+    api: AsyncClient, clock: FakeClock
+) -> None:
     yaris = await _car(api, "AA123BB", full_tank_price="60")
     tiguan = await _car(api, "BB456CC", full_tank_price="95")
     start = future(0)
@@ -268,6 +382,7 @@ async def test_swap_during_rental_blocks_new_car_only_from_swap_time(api: AsyncC
     ok(await book(api, tiguan, start - timedelta(days=2), 4, email="tjeter@example.com"), 201)
 
     base = f"/api/v1/bookings/{rental['id']}"
+    clock.at(start + timedelta(days=2))  # ora e ndërrimit (rezervimet e reja: pas saj)
     ok(
         await api.post(
             f"{base}/pickup", json={"odometer_km": 10_000, "fuel_level": 100, "at": iso(start)}
@@ -295,6 +410,7 @@ async def test_swap_during_rental_blocks_new_car_only_from_swap_time(api: AsyncC
     ok(await book(api, yaris, start + timedelta(days=3), 2), 201)  # Yaris-i u lirua
     assert (await book(api, tiguan, start + timedelta(days=3), 1)).status_code == 409
 
+    clock.at(start + timedelta(days=4))
     returned = ok(
         await api.post(
             f"{base}/return",
@@ -318,7 +434,7 @@ async def test_enums_are_stored_as_values_for_sql_constraints(
     async with engine.connect() as conn:
         status, source = (await conn.execute(text("SELECT status, source FROM bookings"))).one()
         fuel = await conn.scalar(text("SELECT fuel FROM cars"))
-    assert (status, source, fuel) == ("pending", "web", "hybrid")
+    assert (status, source, fuel) == ("pending", "app", "hybrid")
 
 
 async def test_history_records_creation_actions_and_expiry(
@@ -342,8 +458,8 @@ async def test_history_records_creation_actions_and_expiry(
             )
         ).all()
     assert [tuple(r) for r in rows] == [
-        (first["id"], "created", "Klienti (web)"),
+        (first["id"], "created", "Klienti (aplikacioni)"),
         (first["id"], "confirmed", "API"),
-        (stale["id"], "created", "Klienti (web)"),
+        (stale["id"], "created", "Klienti (aplikacioni)"),
         (stale["id"], "expired", "Sistemi"),
     ]
