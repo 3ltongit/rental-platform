@@ -114,6 +114,13 @@ class Booking(Base, TimestampMixin):
         str_enum(BookingSource), server_default=BookingSource.WEB
     )
 
+    # ------------------------------------------------ Kontakti për KËTË rezervim
+    # Ashtu siç u shkrua në formular. Klienti (njihet nga emaili) nuk mbishkruhet: përndryshe
+    # kushdo që di emailin e dikujt do t'i ndryshonte emrin/telefonin në rezervimet e tij.
+    contact_name: Mapped[str] = mapped_column(String(120))
+    contact_phone: Mapped[str] = mapped_column(String(40))
+    language: Mapped[str] = mapped_column(String(5))  # emailet e këtij rezervimi
+
     # ------------------------------------------------ Shoferi (kontrolli i moshës/patentës)
     driver_name: Mapped[str] = mapped_column(String(120))
     driver_birth_date: Mapped[date]

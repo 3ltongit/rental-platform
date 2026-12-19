@@ -49,8 +49,8 @@
       <section class="card panel">
         <h2>Klienti dhe shoferi</h2>
         <dl class="kv">
-          <dt>Klienti</dt><dd>{{ b.customer.full_name }}{% if b.customer.is_blacklisted %} <span class="badge badge-cancelled">Listë e zezë</span>{% endif %}</dd>
-          <dt>Kontakt</dt><dd><a href="mailto:{{ b.customer.email }}">{{ b.customer.email }}</a> · <a href="tel:{{ b.customer.phone }}">{{ b.customer.phone }}</a></dd>
+          <dt>Klienti</dt><dd>{{ b.contact_name }}{% if b.customer.is_blacklisted %} <span class="badge badge-cancelled">Listë e zezë</span>{% endif %}</dd>
+          <dt>Kontakt</dt><dd><a href="mailto:{{ b.customer.email }}">{{ b.customer.email }}</a> · <a href="tel:{{ b.contact_phone }}">{{ b.contact_phone }}</a></dd>
           <dt>Shoferi</dt><dd>{{ b.driver_name }}, lindur {{ b.driver_birth_date.strftime("%d.%m.%Y") }}</dd>
           <dt>Patenta</dt><dd>{{ b.driver_license_number }}, lëshuar {{ b.driver_license_issued_on.strftime("%d.%m.%Y") }}{% if b.driver_license_country %} ({{ b.driver_license_country }}){% endif %}</dd>
           {% if b.flight_number %}<dt>Fluturimi</dt><dd>{{ b.flight_number }}</dd>{% endif %}

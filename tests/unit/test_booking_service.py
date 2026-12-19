@@ -239,3 +239,37 @@ async def test_admin_response_includes_car_customer_and_driver() -> None:
         "AL123456",
     )
     assert read.flight_number == "W6 4321"
+
+
+async def test_booking_keeps_its_own_contact_and_language() -> None:
+    repo = FakeBookingRepository()
+    data = _data()
+    data.customer.language = "en"
+    booking = await _service(repo).create_booking(data, now=NOW)
+    assert (booking.contact_name, booking.contact_phone, booking.language) == (
+        "Arta Hoxha",
+        "+355691234567",
+        "en",
+    )
+    assert booking.emails[0].language == "en"
+
+
+async def test_strangers_booking_does_not_overwrite_existing_customer() -> None:
+    """Kushdo që di emailin e dikujt s'duhet t'i ndryshojë emrin/telefonin."""
+    repo = FakeBookingRepository()
+    service = _service(repo)
+    first = await service.create_booking(_data(), now=NOW)
+    later = PICKUP + timedelta(days=10)
+    second = await service.create_booking(
+        _data(
+            pickup_at=later,
+            return_at=later + timedelta(days=1),
+            customer={"email": "ARTA@example.com", "full_name": "Sulmues", "phone": "+000000000"},
+        ),
+        now=NOW,
+    )
+    assert first.customer_id == second.customer_id
+    customer = await service.customers.repo.get_by_email("arta@example.com")
+    assert customer is not None
+    assert (customer.full_name, customer.phone) == ("Arta Hoxha", "+355691234567")
+    assert (first.contact_name, second.contact_name) == ("Arta Hoxha", "Sulmues")

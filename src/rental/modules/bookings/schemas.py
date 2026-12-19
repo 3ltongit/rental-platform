@@ -172,6 +172,10 @@ class BookingAdminRead(BookingRead):
     created_at: datetime
     car: CarSummary
     customer: CustomerRead
+    # Kontakti i dhënë për këtë rezervim (mund të ndryshojë nga ai i klientit).
+    contact_name: str
+    contact_phone: str
+    language: str
     driver_name: str
     driver_birth_date: date
     driver_license_number: str

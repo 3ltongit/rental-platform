@@ -171,6 +171,10 @@ class BookingService:
             car_period=Range(data.pickup_at, data.return_at, bounds="[)"),
             status=BookingStatus.PENDING,
             source=data.source,
+            contact_name=data.customer.full_name,
+            contact_phone=data.customer.phone,
+            # Gjuha e faqes ku u bë rezervimi; ndryshe, ajo e klientit.
+            language=data.customer.language or customer.language,
             driver_name=data.driver.full_name,
             driver_birth_date=data.driver.birth_date,
             driver_license_number=data.driver.license_number,
@@ -200,7 +204,7 @@ class BookingService:
             ],
         )
         # Kutia dalëse: ruhen bashkë me rezervimin, dërgohen nga detyra në sfond.
-        queue_email(booking, EmailKind.BOOKING_RECEIVED, customer.email, customer.language)
+        queue_email(booking, EmailKind.BOOKING_RECEIVED, customer.email, booking.language)
         queue_staff_emails(booking, self.staff_emails)
         for _ in range(REFERENCE_ATTEMPTS):
             booking.reference = _new_reference()

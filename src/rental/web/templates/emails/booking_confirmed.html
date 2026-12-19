@@ -2,7 +2,7 @@
 {% set subject = _("Rezervimi {ref} u konfirmua", ref=booking.reference) ~ " – " ~ company_name %}
 {% block body %}
 <h1 style="margin:0 0 12px;font-size:22px;">{{ _("Rezervimi juaj u konfirmua") }}</h1>
-<p style="margin:0 0 8px;">{{ _("Përshëndetje {name}, makina ju pret në orën e caktuar.", name=booking.customer.full_name) }}</p>
+<p style="margin:0 0 8px;">{{ _("Përshëndetje {name}, makina ju pret në orën e caktuar.", name=booking.contact_name) }}</p>
 {% include "emails/_details.html" %}
 {% set loc = booking.pickup_location %}
 {% if loc %}

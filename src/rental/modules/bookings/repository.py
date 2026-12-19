@@ -57,6 +57,17 @@ class BookingRepository:
     async def get(self, booking_id: int) -> Booking | None:
         return await self.session.get(Booking, booking_id)
 
+    async def get_for_update(self, booking_id: int) -> Booking | None:
+        """Për veprimet që e ndryshojnë: SELECT ... FOR UPDATE deri në fund të transaksionit.
+
+        Dy veprime njëkohësisht (p.sh. konfirmo + anulo, ose dorëzimi + skadimi automatik)
+        radhiten: i dyti pret dhe pastaj sheh statusin e ri. `populate_existing`: gjendja
+        e freskët nga databaza, jo objekti i vjetër në sesion.
+        """
+        return await self.session.get(
+            Booking, booking_id, with_for_update=True, populate_existing=True
+        )
+
     async def list(self, filters: BookingFilters) -> tuple[Sequence[Booking], int]:
         """Rezervimet sipas filtrave + numri total (për faqosjen)."""
         query = self._filtered(filters)
@@ -103,6 +114,7 @@ class BookingRepository:
                 or_(
                     Booking.reference.ilike(pattern),
                     Booking.driver_name.ilike(pattern),
+                    Booking.contact_name.ilike(pattern),
                     Customer.email.ilike(pattern),
                     Customer.full_name.ilike(pattern),
                 )
@@ -127,7 +139,7 @@ class BookingRepository:
                         Booking.id,
                         literal(EmailKind.BOOKING_CANCELLED.value),
                         Customer.email,
-                        Customer.language,
+                        Booking.language,
                     )
                     .join(Customer, Customer.id == Booking.customer_id)
                     .where(Booking.id.in_(expired)),
