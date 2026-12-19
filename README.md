@@ -115,6 +115,9 @@ uv run alembic upgrade head
 3. Krijo `branding/static/` me `logo.svg` dhe `theme.css`
    (opsionale: `cover.jpg`/`.webp` për kopertinën e faqes kryesore, rreth 2400×1000 px; pa të
    shfaqet një ilustrim në ngjyrat e `theme.css`; `branding/templates/` për faqe të personalizuara).
+   Te `theme.css` mjafton `--color-primary` (dhe opsionalisht `--font-family`). Për një ngjyrë
+   të çelët (p.sh. të verdhë) vendos edhe `--color-on-primary: #1b1b1b`, që teksti mbi
+   butonat të lexohet; lidhjet dhe etiketat errësohen vetë (`--primary-ink`).
 4. `docker compose up -d`
 5. Superuseri i parë: `docker compose exec app python -m rental.cli create-staff <email> "<emri>" --superuser`
 
@@ -145,6 +148,16 @@ docker compose run --rm --no-deps -v "$PWD/backups:/backups" --entrypoint sh app
   -c "tar -xzf /backups/media-KOPJA.tar.gz -C /app/media"
 docker compose start app
 ```
+
+## Faqja publike: SEO dhe cache
+
+- `/robots.txt` dhe `/sitemap.xml` (çdo faqe publike në çdo gjuhë, me `hreflang`) krijohen
+  vetë nga `RENTAL_SITE_URL`.
+- CSS/JS/ikonat lidhen me `?v=<hash>` dhe ruhen një vit në shfletues; kur ndryshon skedari
+  ndryshon URL-ja. Fotot e ngarkuara (emra uuid) gjithashtu.
+- Header-a sigurie në çdo përgjigje (`X-Content-Type-Options`, `Referrer-Policy`,
+  `X-Frame-Options`, `Permissions-Policy`). Pa CSP, që shabllonet e klientit të mund të
+  shtojnë skripte (analitika, chat).
 
 ## Log-et
 

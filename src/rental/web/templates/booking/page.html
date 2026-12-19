@@ -15,11 +15,11 @@
       <h1>{{ car.brand }} {{ car.model }} <small>{{ car.year }}</small></h1>
       <p><a href="{{ url('/makinat/' ~ car.slug) }}">{{ _("Shiko fotot dhe detajet →") }}</a></p>
       <ul class="chips">
-        <li>{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
+        <li>{{ icon("seat") }}{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
         <li>{{ _n("{n} derë", "{n} dyer", car.doors) }}</li>
         {% if car.luggage %}<li>{{ _n("{n} valixhe", "{n} valixhe", car.luggage) }}</li>{% endif %}
-        <li>{{ car.transmission | label }}</li>
-        <li>{{ car.fuel | label }}</li>
+        <li>{{ icon("gear") }}{{ car.transmission | label }}</li>
+        <li>{{ icon("fuel") }}{{ car.fuel | label }}</li>
         {% if car.engine %}<li>{{ car.engine }}</li>{% endif %}
       </ul>
       {% if car.description %}<p>{{ car.description | tr }}</p>{% endif %}

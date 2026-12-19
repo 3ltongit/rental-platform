@@ -299,3 +299,26 @@ async def test_contact_details_appear_when_configured(app: FastAPI) -> None:
     assert 'href="tel:+355691234567"' in html
     assert 'href="https://wa.me/355691234567"' in html
     assert "mailto:info@shembull.al" in html
+
+
+async def test_sitemap_lists_every_public_page_in_every_language(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB")
+    response = await api.get("/sitemap.xml")
+    assert response.headers["content-type"].startswith("application/xml")
+    xml = response.text
+    site = "http://localhost:8000"
+    for path in ("", "/makinat", f"/makinat/{car_id}-toyota-yaris"):
+        assert f"<loc>{site}{path or '/'}</loc>" in xml
+        assert f"<loc>{site}/en{path}</loc>" in xml
+    assert 'hreflang="en"' in xml
+
+
+async def test_pages_use_versioned_assets_and_one_description(api: AsyncClient) -> None:
+    car_id = await make_car(api, await make_category(api), "AA123BB")
+    page = (await api.get(f"/makinat/{car_id}-toyota-yaris")).text
+    assert re.search(r'href="/static/css/app\.css\?v=[0-9a-f]{10}"', page)
+    assert page.count('name="description"') == 1  # më parë: dy (base + faqja e makinës)
+    assert 'property="og:type" content="product"' in page
+    home = (await api.get("/")).text
+    assert 'property="og:type" content="website"' in home
+    assert "&#x1F4CD;" not in page and "📍" not in page  # ikonat janë SVG, jo emoji

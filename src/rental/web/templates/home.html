@@ -16,14 +16,14 @@
         <p class="lead">{{ _(tagline) }}</p>
         {% if car_count %}
         <ul class="trust">
-          <li>{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
-          {% if min_price %}<li>{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
-          <li>{{ _("Pagesa në marrje") }}</li>
+          <li>{{ icon("check") }}{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
+          {% if min_price %}<li>{{ icon("tag") }}{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
+          <li>{{ icon("wallet") }}{{ _("Pagesa në marrje") }}</li>
         </ul>
         {% endif %}
       </div>
       <form class="hero-search card" action="{{ url('/makinat') }}" method="get">
-        <p class="hero-search-title">{{ _("Gjeni makinën tuaj") }}</p>
+        <p class="hero-search-title">{{ icon("calendar") }} {{ _("Gjeni makinën tuaj") }}</p>
         <label>{{ _("Marrja") }} <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
         <label>{{ _("Kthimi") }} <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
         <button type="submit">{{ _("Shiko makinat e lira") }}</button>
@@ -76,16 +76,16 @@
     <p>{{ _("Qera e thjeshtë, pa befasi.") }}</p>
   </div>
   <div class="benefits">
-    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">€</span>
+    <div class="benefit card"><span class="benefit-icon">{{ icon("wallet") }}</span>
       <h3>{{ _("Çmimi total që në fillim") }}</h3><p class="muted">{{ _("Shihni sa paguani, me shtesat dhe tarifat, para se të rezervoni.") }}</p></div>
-    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">✓</span>
+    <div class="benefit card"><span class="benefit-icon">{{ icon("shield") }}</span>
       <h3>{{ _("Pagesa në marrje") }}</h3><p class="muted">{{ _("Rezervoni tani pa kartë; paguani kur merrni makinën.") }}</p></div>
     {% if discount.active %}
-    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">%</span>
+    <div class="benefit card"><span class="benefit-icon">{{ icon("percent") }}</span>
       <h3>{{ _("{percent}% zbritje për qera të gjata", percent=discount.percent) }}</h3><p class="muted">{{ _("Për qera {days} ditë e lart, zbritja llogaritet automatikisht.", days=discount.min_days) }}</p></div>
     {% endif %}
     {% if has_airport %}
-    <div class="benefit card"><span class="benefit-icon" aria-hidden="true">✈</span>
+    <div class="benefit card"><span class="benefit-icon">{{ icon("plane") }}</span>
       <h3>{{ _("Marrje në aeroport") }}</h3><p class="muted">{{ _("Ju presim në mbërritje; makina gati sapo zbrisni.") }}</p></div>
     {% endif %}
   </div>
@@ -114,6 +114,7 @@
   <div class="center-grid">
     {% for loc in locations %}
     <div class="location-card card">
+      <span class="location-icon">{{ icon("plane" if loc.kind.value == "airport" else "pin") }}</span>
       <span class="card-eyebrow">{{ loc.kind | label }}</span>
       <strong>{{ loc.name | tr }}</strong>
       <span class="muted">{{ loc.city }}{% if loc.address %} · {{ loc.address }}{% endif %}</span>
@@ -132,8 +133,8 @@
     <p class="muted">{{ _("Na telefononi ose na shkruani; përgjigjemi shpejt.") }}</p>
   </div>
   <div class="contact-actions">
-    {% if contact.phone %}<a class="button" href="{{ contact.phone_href }}">☎ {{ contact.phone }}</a>{% endif %}
-    {% if contact.whatsapp %}<a class="button button-whatsapp" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+    {% if contact.phone %}<a class="button" href="{{ contact.phone_href }}">{{ icon("phone") }} {{ contact.phone }}</a>{% endif %}
+    {% if contact.whatsapp %}<a class="button button-whatsapp" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">{{ icon("whatsapp") }} WhatsApp</a>{% endif %}
   </div>
 </section>
 {% endif %}

@@ -2,15 +2,19 @@
 {% set name = car.brand ~ " " ~ car.model %}
 {% set summary = car.description | tr if car.description else (name ~ " " ~ car.year ~ ", " ~ (car.transmission | label) ~ ", " ~ (car.fuel | label) ~ ". " ~ _("nga {price} në ditë", price=car.daily_price ~ " " ~ currency) ~ ".") %}
 {% block title %}{{ _("{car} me qera", car=name ~ " " ~ car.year) }} – {{ company_name }}{% endblock %}
-{% block head %}
-  <meta name="description" content="{{ summary | truncate(155) }}">
-  <link rel="canonical" href="{{ canonical }}">
+{% block description %}{{ summary | truncate(155) }}{% endblock %}
+{% block og %}
   <meta property="og:type" content="product">
+  <meta property="og:site_name" content="{{ company_name }}">
   <meta property="og:title" content="{{ name }} {{ car.year }} – {{ company_name }}">
   <meta property="og:description" content="{{ summary | truncate(200) }}">
   <meta property="og:url" content="{{ canonical }}">
   {% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
-  <script src="/static/js/gallery.js" defer></script>
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+{% block head %}
+  <link rel="canonical" href="{{ canonical }}">
+  <script src="{{ static_url('js/gallery.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 <a class="back-link" href="{{ url('/makinat') }}">← {{ _("Të gjitha makinat") }}</a>
@@ -96,7 +100,7 @@
       <h2>{{ _("Ku ndodhet") }}</h2>
       <p><strong>{{ loc.name | tr }}</strong>, {{ loc.city }}{% if loc.address %} · {{ loc.address }}{% endif %}</p>
       {% if loc.instructions %}<p class="muted">{{ loc.instructions | tr }}</p>{% endif %}
-      {% if loc.google_maps_url %}<a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener">📍 {{ _("Hape në Google Maps") }}</a>{% endif %}
+      {% if loc.google_maps_url %}<a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener">{{ icon("pin") }} {{ _("Hape në Google Maps") }}</a>{% endif %}
     </section>
     {% endif %}
   </div>

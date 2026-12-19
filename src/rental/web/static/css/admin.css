@@ -10,9 +10,18 @@ body.admin { font-size: 15px; }
 .admin-header nav { display: flex; gap: .25rem; flex: 1; }
 .admin-header nav a { padding: .4rem .8rem; border-radius: 999px; color: var(--color-text); text-decoration: none; font-weight: 500; }
 .admin-header nav a:hover { background: var(--primary-softer); }
-.admin-header nav a[aria-current="page"] { background: var(--primary-soft); color: var(--color-primary); }
+.admin-header nav a[aria-current="page"] { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
 .logout { display: flex; align-items: center; gap: .75rem; }
 .admin-main { max-width: 1280px; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem; }
+
+/* Celular: koka në dy rreshta (emri + dalja sipër, menyja poshtë, e rrëshqitshme). */
+@media (max-width: 760px) {
+  .admin-header { flex-wrap: wrap; gap: .5rem 1rem; padding: .6rem 1rem; }
+  .admin-header nav { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin: 0 -.25rem; }
+  .admin-header nav a { flex: none; }
+  .admin-header .brand { flex: 1; }
+  .logout .me { display: none; }  /* emri i punonjësit: te "Llogaria" */
+}
 
 .button-ghost, a.button.button-ghost { background: transparent; color: var(--color-text); box-shadow: none; border: 1px solid var(--color-border); }
 .button-ghost:hover, a.button.button-ghost:hover { background: var(--primary-softer); color: var(--color-text); }
@@ -35,6 +44,12 @@ body.admin { font-size: 15px; }
 
 /* Tabelat */
 .table { width: 100%; border-collapse: collapse; }
+/* Celular: tabela rrëshqet brenda kartës, në vend që të zgjerojë gjithë faqen. */
+@media (max-width: 760px) {
+  .table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table td, .table th { white-space: nowrap; }
+  .filters label, .filters .grow { flex: 1 1 100%; }
+}
 .table th { text-align: left; font-size: .8rem; font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: .04em; padding: .5rem .6rem; border-bottom: 1px solid var(--color-border); }
 .table td { padding: .65rem .6rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }
 .table tr:last-child td { border-bottom: 0; }

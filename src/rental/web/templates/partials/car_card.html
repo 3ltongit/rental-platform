@@ -13,18 +13,18 @@
     <p class="card-eyebrow">{{ car.category.name | tr }} · {{ car.year }}</p>
     <h2 title="{{ car.brand }} {{ car.model }}"><a href="{{ detail }}">{{ car.brand }} {{ car.model }}</a></h2>
     <ul class="chips">
-      <li>{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
-      <li>{{ car.transmission | label }}</li>
-      <li>{{ car.fuel | label }}</li>
+      <li>{{ icon("seat") }}{{ _n("{n} vend", "{n} vende", car.seats) }}</li>
+      <li>{{ icon("gear") }}{{ car.transmission | label }}</li>
+      <li>{{ icon("fuel") }}{{ car.fuel | label }}</li>
     </ul>
-    <span class="location">{% if car.location %}📍 {{ car.location.name | tr }}{% endif %}</span>
+    <span class="location">{% if car.location %}{{ icon("pin") }} {{ car.location.name | tr }}{% endif %}</span>
     <div class="footer">
       {% if car.id in totals %}
       <p class="price">{{ totals[car.id] }} {{ currency }} <small>{{ _("gjithsej") }}</small></p>
       {% else %}
       <p class="price">{{ car.daily_price }} {{ currency }} <small>{{ _("/ ditë") }}</small></p>
       {% endif %}
-      <a class="button" href="{{ book }}">{{ _("Rezervo") }}</a>
+      <a class="button button-sm" href="{{ book }}">{{ _("Rezervo") }}</a>
     </div>
   </div>
 </article>

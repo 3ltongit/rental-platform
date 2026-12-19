@@ -67,7 +67,9 @@ def localized_path(path: str, lang: str, default: str) -> str:
 
 
 # Këto s'kanë version sipas gjuhës: /en/admin, /en/api... -> 404, jo paneli/API-ja.
-UNPREFIXED = frozenset({"admin", "api", "static", "media", "brand", "health"})
+UNPREFIXED = frozenset(
+    {"admin", "api", "static", "media", "brand", "health", "robots.txt", "sitemap.xml"}
+)
 
 
 class LanguageMiddleware:

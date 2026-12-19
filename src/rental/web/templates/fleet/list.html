@@ -5,7 +5,7 @@
   <h1>{{ _("Makinat tona") }}</h1>
   <p>{{ _("Zgjidhni datat për të parë makinat e lira dhe çmimin total.") }}</p>
   <form id="car-search" class="search card" hx-get="{{ url('/makinat') }}" hx-target="#car-list" hx-push-url="true"
-        hx-trigger="submit, change">
+        hx-trigger="submit, change" hx-indicator="#car-list">
     <div class="search-dates">
       <label>{{ _("Marrja") }}
         <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required>
