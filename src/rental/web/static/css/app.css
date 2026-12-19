@@ -1,14 +1,20 @@
 /* Stilet bazë. Klienti ndryshon vetëm variablat te branding/static/theme.css
-   (--color-primary, --font-family...); nuancat e buta llogariten nga ngjyra kryesore. */
+   (--color-primary, --font-family...); nuancat e buta llogariten nga ngjyra kryesore.
+   Ngjyrë kryesore e çelët (p.sh. e verdhë)? Vendos edhe --color-on-primary: #1b1b1b. */
 :root {
   --color-primary: #1d4ed8;
+  --color-on-primary: #ffffff;  /* teksti mbi butonat në ngjyrën kryesore */
   --color-bg: #faf8f5;
   --color-surface: #ffffff;
   --color-text: #2b2f36;
-  --color-muted: #6f7480;
+  --color-muted: #5f6470;  /* 5.6:1 mbi sfond (WCAG AA); #6f7480 ishte 4.4:1 */
   --color-border: #ece8e2;
   --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --whatsapp: #0f7a40;  /* jeshilja e WhatsApp-it, e errësuar për kontrast me tekst të bardhë */
 
+  /* Teksti në ngjyrën kryesore mbi sfond të çelët (lidhje, etiketa): më i errët se butonat,
+     që të lexohet edhe kur klienti zgjedh një ngjyrë të çelët. */
+  --primary-ink: color-mix(in srgb, var(--color-primary) 78%, black);
   --primary-soft: color-mix(in srgb, var(--color-primary) 10%, white);
   --primary-softer: color-mix(in srgb, var(--color-primary) 5%, white);
   --primary-ring: color-mix(in srgb, var(--color-primary) 25%, transparent);
@@ -20,6 +26,7 @@
   --shadow-sm: 0 1px 2px rgb(31 27 22 / 0.04), 0 1px 3px rgb(31 27 22 / 0.06);
   --shadow: 0 2px 6px rgb(31 27 22 / 0.04), 0 10px 30px rgb(31 27 22 / 0.07);
   --shadow-lift: 0 4px 10px rgb(31 27 22 / 0.06), 0 18px 40px rgb(31 27 22 / 0.10);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -38,8 +45,21 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 .5rem; }
 h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.2rem); font-weight: 700; }
 h2 { font-size: 1.15rem; font-weight: 650; }
 small { color: var(--color-muted); font-weight: 400; }
-a { color: var(--color-primary); text-underline-offset: 3px; }
+a { color: var(--primary-ink); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--primary-ring); outline-offset: 2px; }
+
+/* Ikonat SVG (static/img/icons.svg): marrin ngjyrën dhe madhësinë e tekstit. */
+.icon {
+  width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+/* I padukshëm në ekran, i lexueshëm nga lexuesit e ekranit. */
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* Çmimet: shifrat me gjerësi të njëjtë, që shumat të mos "kërcejnë" kur ndryshojnë. */
+.price, .price-table, .reference { font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------ Struktura */
 
@@ -76,17 +96,19 @@ main { max-width: 1160px; margin: 0 auto; padding: clamp(1.25rem, 3vw, 2.5rem) c
 
 a.button, button {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
-  background: var(--color-primary); color: #fff;
+  background: var(--color-primary); color: var(--color-on-primary);
   border: 0; border-radius: 999px;
   padding: .7rem 1.35rem;
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
   box-shadow: 0 4px 14px var(--primary-ring);
-  transition: background .15s, transform .15s, box-shadow .15s;
+  transition: background .15s, transform .15s var(--ease-out), box-shadow .15s;
 }
 a.button:hover, button:hover { background: var(--primary-hover); transform: translateY(-1px); }
+a.button:active, button:active { transform: translateY(0); }
+a.button.button-sm, button.button-sm { padding: .5rem 1rem; font-size: .92rem; }
 button[disabled] { opacity: .6; cursor: wait; transform: none; }
 /* Butoni dytësor: kornizë në ngjyrën e klientit, pa mbushje */
-a.button.button-ghost, button.button-ghost { background: transparent; color: var(--color-primary); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+a.button.button-ghost, button.button-ghost { background: transparent; color: var(--primary-ink); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
 a.button.button-ghost:hover, button.button-ghost:hover { background: var(--primary-softer); }
 
 label { display: flex; flex-direction: column; gap: .35rem; font-size: .9rem; font-weight: 500; color: var(--color-text); }
@@ -125,6 +147,10 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 
 .result-note { margin: 0 0 1rem; color: var(--color-muted); }
 
+/* Gjatë kërkesave HTMX (hx-indicator): rezultati i vjetër zbehet derisa të vijë i riu. */
+#car-list { transition: opacity .2s; }
+#car-list.htmx-request { opacity: .45; pointer-events: none; }
+
 .car-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 1.25rem; }
 
 .car-card {
@@ -132,26 +158,36 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+  outline: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
   overflow: hidden;
-  transition: transform .2s, box-shadow .2s;
+  transition: transform .25s var(--ease-out), box-shadow .25s;
 }
 .car-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
 .car-card .photo { aspect-ratio: 16 / 10; background: var(--primary-softer); overflow: hidden; }
-.car-card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.car-card .body { display: flex; flex-direction: column; gap: .6rem; padding: 1.1rem 1.2rem 1.25rem; flex: 1; }
+.car-card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease-out); }
+.car-card:hover .photo img { transform: scale(1.04); }
+.car-card .body { display: flex; flex-direction: column; gap: .6rem; padding: 1.1rem 1.2rem 1.2rem; flex: 1; }
 .car-card h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Etiketat rezervojnë dy rreshta: pika dhe çmimi bien në të njëjtën lartësi te çdo kartë. */
 .car-card .chips { min-height: calc(2 * 1.75rem + .4rem); align-content: flex-start; }
-.car-card .location { min-height: 1.35rem; }
-.car-card .location { font-size: .88rem; color: var(--color-muted); text-decoration: none; }
-.car-card .location:hover { color: var(--color-primary); }
-.car-card .footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: auto; padding-top: .4rem; }
+.car-card .location { min-height: 1.35rem; display: flex; align-items: center; gap: .3rem; font-size: .88rem; color: var(--color-muted); }
+/* Çmimi majtas, butoni djathtas. flex-wrap: kur karta është e ngushtë butoni zbret poshtë
+   (më parë dilte jashtë kartës dhe pritej). */
+.car-card .footer {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem .75rem;
+  margin-top: auto; padding-top: .85rem; border-top: 1px solid var(--color-border);
+}
+.car-card .footer .price { min-width: 0; }
+/* Butoni mbush hapësirën: në të njëjtin rresht "çmimi | [ Rezervo ]", kur zbret, gjithë gjerësinë. */
+.car-card .footer .button { flex: 1 0 auto; }
 
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
 .chips li {
+  display: inline-flex; align-items: center; gap: .3rem;
   font-size: .8rem; padding: .25rem .6rem; border-radius: 999px;
   background: var(--primary-softer); color: color-mix(in srgb, var(--color-text) 85%, var(--color-primary));
 }
+.chips .icon { width: 1em; height: 1em; color: var(--primary-ink); }
 
 .price { margin: 0; color: var(--color-text); font-size: 1.25rem; font-weight: 700; line-height: 1.15; white-space: nowrap; }
 /* "/ ditë", "gjithsej": etiketë e vogël nën shumën */
@@ -196,6 +232,13 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
   border: 1px solid var(--primary-soft);
 }
 .quote .alert { margin: 0; }
+.quote { position: relative; overflow: hidden; }
+.quote.htmx-request::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .55) 50%, transparent 70%);
+  background-size: 200% 100%; animation: shimmer 1s linear infinite;
+}
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 .price-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .price-table caption { text-align: left; font-weight: 650; margin-bottom: .4rem; }
 .price-table td, .price-table th { padding: .35rem 0; text-align: left; font-weight: 400; }
@@ -205,14 +248,25 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 
 .submit-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 .submit-row .muted { margin: 0; font-size: .88rem; }
+@media (max-width: 600px) {
+  .submit-row button { flex: 1 1 100%; padding-block: .85rem; }
+  /* Gjatë plotësimit të formularit butoni i WhatsApp-it mbulonte fushat; kontaktet janë
+     në kokë dhe në fund të faqes. */
+  body:has(#booking-form) .whatsapp-aside { display: none; }
+}
 
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 .confirmed { text-align: center; padding: 2rem 1.25rem; }
 .confirmed .check {
   width: 3.5rem; height: 3.5rem; margin: 0 auto 1rem; border-radius: 50%;
-  display: grid; place-items: center; font-size: 1.6rem;
-  background: var(--primary-soft); color: var(--color-primary);
+  display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary-ink);
+}
+.confirmed .check .icon { width: 1.8rem; height: 1.8rem; stroke-width: 2.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .confirmed .check { animation: pop .45s var(--ease-out) both; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 }
 .confirmed ul { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .3rem; }
 .reference {
@@ -221,7 +275,11 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+/* Kalim i butë mes faqeve (shfletuesit që e mbështesin; të tjerët e injorojnë). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
 }
 
 /* ------------------------------------------------------------ Faqja e makinës */
@@ -262,7 +320,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .lb-close { right: 1.25rem; top: 1.25rem; }
 .lb-counter { position: fixed; bottom: 1.25rem; left: 50%; translate: -50% 0; color: #fff; font-size: .9rem; }
 
-.car-intro .eyebrow { margin: 0 0 .25rem; color: var(--color-primary); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
+.car-intro .eyebrow { margin: 0 0 .25rem; color: var(--primary-ink); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
 .car-intro .lead { font-size: 1.08rem; color: color-mix(in srgb, var(--color-text) 85%, white); max-width: 60ch; }
 
 .panel-soft { padding: 1.25rem 1.4rem; }
@@ -272,7 +330,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .spec-grid dt { font-size: .8rem; color: var(--color-muted); }
 .spec-grid dd { margin: .1rem 0 0; font-weight: 600; }
 .feature-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .5rem 1rem; }
-.feature-list li::before { content: "✓"; color: var(--color-primary); font-weight: 700; margin-right: .5rem; }
+.feature-list li::before { content: "✓"; color: var(--primary-ink); font-weight: 700; margin-right: .5rem; }
 
 .booking-box { position: sticky; top: 5rem; display: grid; gap: 1rem; }
 .booking-box .price { font-size: 1.7rem; }
@@ -284,7 +342,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .similar h2 { font-size: 1.25rem; margin-bottom: 1rem; }
 
 .error-page { max-width: 520px; margin: 3rem auto; text-align: center; }
-.error-code { font-size: 3rem; font-weight: 800; color: var(--color-primary); margin: 0; }
+.error-code { font-size: 3rem; font-weight: 800; color: var(--primary-ink); margin: 0; }
 
 .mobile-cta { display: none; }
 @media (max-width: 900px) {
@@ -305,8 +363,13 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .skip-link { position: absolute; left: -9999px; top: .5rem; z-index: 100; background: var(--color-surface); padding: .5rem 1rem; border-radius: var(--radius-sm); }
 .skip-link:focus { left: .5rem; }
 .site-header nav { display: flex; align-items: center; gap: .25rem; }
-.site-header nav a[aria-current="page"] { color: var(--color-primary); }
-.header-phone { border: 1px solid var(--color-border); white-space: nowrap; }
+.site-header nav a[aria-current="page"] { color: var(--primary-ink); background: var(--primary-softer); }
+.header-phone { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--color-border); white-space: nowrap; }
+/* Koka merr hije sapo faqja lëviz (pa JavaScript, ku mbështetet). */
+@supports (animation-timeline: scroll()) {
+  .site-header { animation: header-lift linear both; animation-timeline: scroll(); animation-range: 0 80px; }
+  @keyframes header-lift { to { box-shadow: 0 6px 24px rgb(31 27 22 / .08); border-bottom-color: transparent; } }
+}
 @media (max-width: 520px) { .header-phone { font-size: .85rem; padding: .35rem .7rem !important; } }
 /* Telefona të vegjël: numri si ikonë (lidhja tel: mbetet) */
 @media (max-width: 480px) { .header-phone .phone-text { display: none; } .site-header nav { gap: .1rem; } }
@@ -322,10 +385,16 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 
 .whatsapp-fab {
   position: fixed; right: 1.1rem; bottom: 1.1rem; z-index: 30; width: 3.4rem; height: 3.4rem; border-radius: 50%;
-  display: grid; place-items: center; color: #fff; background: #25d366; box-shadow: 0 8px 24px rgb(37 211 102 / .35);
-  transition: transform .15s;
+  display: grid; place-items: center; color: #fff; background: var(--whatsapp); box-shadow: 0 8px 24px rgb(15 122 64 / .35);
+  transition: transform .15s var(--ease-out);
 }
+.whatsapp-fab .icon { width: 1.65rem; height: 1.65rem; }
 .whatsapp-fab:hover { transform: scale(1.06); }
+/* Celular: më i vogël dhe më në cep, që të mbulojë sa më pak tekst. */
+@media (max-width: 600px) {
+  .whatsapp-fab { width: 2.9rem; height: 2.9rem; right: .75rem; bottom: .75rem; }
+  .whatsapp-fab .icon { width: 1.4rem; height: 1.4rem; }
+}
 /* Në faqen e makinës (celular) shiriti i rezervimit është poshtë: butoni ngrihet. */
 @media (max-width: 900px) { body:has(.mobile-cta) .whatsapp-fab { bottom: 5.5rem; } }
 
@@ -337,9 +406,10 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .hero-home .accent { color: var(--color-primary); }
 .hero-home .lead { font-size: 1.15rem; color: var(--color-muted); max-width: 44ch; margin: 0 0 1.5rem; }
 .trust { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
-.trust li { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 999px; padding: .4rem .9rem; font-size: .92rem; }
+.trust li { display: inline-flex; align-items: center; gap: .4rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 999px; padding: .4rem .9rem; font-size: .92rem; }
 .hero-search { display: grid; gap: .9rem; }
-.hero-search-title { font-weight: 700; font-size: 1.15rem; margin: 0; }
+.hero-search-title { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1.15rem; margin: 0; }
+.hero-search-title .icon { color: var(--primary-ink); }
 .hero-search .small { font-size: .85rem; margin: 0; text-align: center; }
 
 .home-section { margin-top: clamp(2.5rem, 6vw, 4rem); }
@@ -365,7 +435,10 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .benefit { box-shadow: var(--shadow-sm); text-align: center; padding: 1.75rem 1.4rem; }
 .benefit h3 { font-size: 1.05rem; margin: .75rem 0 .35rem; }
 .benefit p { margin: 0; font-size: .95rem; }
-.benefit-icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto; border-radius: 14px; background: var(--primary-soft); color: var(--color-primary); font-weight: 800; font-size: 1.15rem; }
+.benefit-icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto; border-radius: 14px; background: var(--primary-soft); color: var(--primary-ink); }
+.benefit-icon .icon { width: 1.45rem; height: 1.45rem; }
+.benefit { transition: transform .25s var(--ease-out), box-shadow .25s; }
+.benefit:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 
 /* Hapat: numri sipër në qendër; një vijë i lidh (në desktop) */
 .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; position: relative; }
@@ -373,7 +446,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 .steps li { position: relative; text-align: center; padding: 0 .75rem; }
 .steps h3 { font-size: 1.08rem; margin: 1rem 0 .35rem; }
 .steps p { margin: 0 auto; font-size: .95rem; max-width: 30ch; }
-.step-no { position: relative; width: 2.8rem; height: 2.8rem; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: #fff; font-weight: 700; font-size: 1.1rem; box-shadow: 0 0 0 6px var(--color-bg); }
+.step-no { position: relative; width: 2.8rem; height: 2.8rem; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: var(--color-on-primary); font-weight: 700; font-size: 1.1rem; box-shadow: 0 0 0 6px var(--color-bg); }
 @media (max-width: 700px) {
   .steps { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
   .steps::before { display: none; }
@@ -381,23 +454,24 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 
 .location-card { display: grid; gap: .35rem; align-content: start; justify-items: center; text-align: center; box-shadow: var(--shadow-sm); }
 .location-card a { text-decoration: none; font-weight: 500; }
+.location-icon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-bottom: .25rem; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); }
 
 .contact-strip { margin-top: clamp(2.5rem, 6vw, 4rem); display: grid; justify-items: center; text-align: center; gap: 1.25rem; padding: clamp(1.75rem, 4vw, 2.5rem); background: var(--primary-softer); box-shadow: none; border: 1px solid var(--primary-soft); }
 .contact-strip h2 { margin: 0 0 .25rem; }
 .contact-strip p { margin: 0; }
 .contact-actions { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: center; }
-.button-whatsapp, a.button.button-whatsapp { background: #25d366; box-shadow: 0 4px 14px rgb(37 211 102 / .3); }
-.button-whatsapp:hover, a.button.button-whatsapp:hover { background: #1ebe5a; }
+.button-whatsapp, a.button.button-whatsapp { background: var(--whatsapp); color: #fff; box-shadow: 0 4px 14px rgb(15 122 64 / .3); }
+.button-whatsapp:hover, a.button.button-whatsapp:hover { background: color-mix(in srgb, var(--whatsapp) 85%, black); }
 
 /* ------------------------------------------------------------ Filtrat e listës */
 
 .filter-row { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: end; justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--color-border); }
 .chip-group { display: flex; flex-wrap: wrap; gap: .4rem; }
-.chip { cursor: pointer; }
+.chip { cursor: pointer; position: relative; }  /* relative: input-i i fshehur s'del jashtë faqes */
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .chip span { display: inline-block; padding: .45rem .95rem; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface); font-size: .9rem; font-weight: 500; transition: background .15s, border-color .15s; }
 .chip:hover span { border-color: var(--color-primary); }
-.chip input:checked + span { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.chip input:checked + span { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
 .chip input:focus-visible + span { outline: 3px solid var(--primary-ring); outline-offset: 2px; }
 .filter-selects { display: flex; flex-wrap: wrap; gap: .75rem; }
 label.compact { font-size: .8rem; color: var(--color-muted); gap: .25rem; }
@@ -405,7 +479,7 @@ label.compact select { padding: .45rem .6rem; font-size: .9rem; min-width: 9rem;
 
 /* ------------------------------------------------------------ Kartat */
 
-.card-eyebrow { margin: 0; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--color-primary); }
+.card-eyebrow { margin: 0; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--primary-ink); }
 .car-placeholder { width: 100%; height: 100%; display: grid; place-items: center; color: var(--color-text); }
 .gallery-empty { display: grid; place-items: center; gap: .5rem; align-content: center; }
 .gallery-empty .car-placeholder { height: auto; }
@@ -413,7 +487,7 @@ label.compact select { padding: .45rem .6rem; font-size: .9rem; min-width: 9rem;
 /* ------------------------------------------------------------ Ndërruesi i gjuhës */
 .lang-switch { display: inline-flex; margin-left: .35rem; padding: .15rem; border: 1px solid var(--color-border); border-radius: 999px; }
 .site-header nav .lang-switch a { padding: .3rem .6rem; font-size: .8rem; font-weight: 600; letter-spacing: .04em; color: var(--color-muted); }
-.site-header nav .lang-switch a[aria-current="true"] { background: var(--color-primary); color: #fff; }
+.site-header nav .lang-switch a[aria-current="true"] { background: var(--color-primary); color: var(--color-on-primary); }
 
 /* Një kolonë (celular): s'ka fqinjë për t'u rreshtuar, kështu që s'rezervohet hapësirë. */
 @media (max-width: 600px) {

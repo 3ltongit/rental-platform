@@ -3,8 +3,10 @@
 {% macro field_error(name) %}{% if state.errors.get(name) %}<span class="field-error" id="err-{{ name }}">{{ _(state.errors[name]) }}</span>{% endif %}{% endmacro %}
 {% macro aria(name) %}{% if state.errors.get(name) %}aria-invalid="true" aria-describedby="err-{{ name }}"{% endif %}{% endmacro %}
 
+{# hx-disinherit: #quote (brenda formularit) s'i trashëgon këto. Pa të, çdo llogaritje çmimi
+   kërkonte butonin e dërgimit brenda #quote dhe nxirrte gabim në konsolë. #}
 <form id="booking-form" class="booking-form card" hx-post="{{ url('/rezervo/' ~ car.id) }}" hx-target="this" hx-swap="outerHTML"
-      hx-disabled-elt="find button[type=submit]">
+      hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt hx-target hx-swap">
   {% if state.message or state.errors.get("form") %}
   <div class="alert alert-error" role="alert">{{ _(state.message or state.errors["form"]) }}</div>
   {% endif %}
@@ -55,8 +57,6 @@
   </fieldset>
   {% endif %}
 
-  {# hx-target/hx-swap eksplicite: përndryshe trashëgohet hx-target="this" i formularit
-     dhe çmimi do të zëvendësonte gjithë formularin. #}
   <div id="quote" class="quote" aria-live="polite"
        hx-post="{{ url('/rezervo/' ~ car.id ~ '/cmimi') }}" hx-include="#booking-form"
        hx-target="this" hx-swap="innerHTML"

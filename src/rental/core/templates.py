@@ -4,6 +4,7 @@ Kërkohet fillimisht në `branding/templates/` të klientit, pastaj te shabllone
 Kështu një klient mund të ketë faqe kryesore të ndryshme pa prekur kodin e përbashkët.
 """
 
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,9 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader, pass_context, select_autoescape
 from jinja2.runtime import Context
+from markupsafe import Markup
 
+from rental.core.assets import AssetVersions
 from rental.core.config import Settings
 from rental.core.database import Translated
 from rental.core.i18n import Translator, build_translators, localized_path
@@ -88,6 +91,28 @@ def create_templates(
         autoescape=select_autoescape(),
     )
     env.globals["company_name"] = settings.company_name
+    # Skedarët statikë me hash në URL (cache afatgjatë, shih core/assets.py).
+    versions = AssetVersions()
+    static_root = DEFAULT_TEMPLATES.parent / "static"
+    brand_root = settings.branding_dir / "static"
+    env.globals["static_url"] = lambda path: versions.url("/static", static_root, path)
+    env.globals["brand_url"] = lambda path: versions.url("/brand", brand_root, path)
+
+    def icon(name: str, label: str | None = None) -> Markup:
+        """Ikonë nga static/img/icons.svg; me `label` lexohet nga lexuesit e ekranit."""
+        sprite = versions.url("/static", static_root, "img/icons.svg")
+        a11y = (
+            Markup('role="img" aria-label="{}"').format(label)
+            if label
+            else Markup('aria-hidden="true"')
+        )
+        # .format() i escape-on vetë argumentet.
+        return Markup(
+            '<svg class="icon icon-{0}" {1} focusable="false"><use href="{2}#{0}"></use></svg>'
+        ).format(name, a11y, sprite)
+
+    env.globals["icon"] = icon
+    env.globals["now_year"] = lambda: datetime.now(settings.tz).year
     env.globals["currency"] = settings.currency
     # Zbritja për qera të gjata (faqja kryesore, faqja e makinës): {"percent": "10", ...}.
     env.globals["discount"] = {

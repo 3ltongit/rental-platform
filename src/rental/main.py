@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 from importlib.metadata import version
 
 from fastapi import APIRouter, FastAPI
-from fastapi.staticfiles import StaticFiles
 
+from rental.core.assets import CachedStaticFiles
 from rental.core.config import Settings, get_settings
 from rental.core.database import create_engine, create_sessionmaker
 from rental.core.email import create_sender
@@ -17,6 +17,7 @@ from rental.core.exceptions import register_exception_handlers
 from rental.core.i18n import LanguageMiddleware, build_translators
 from rental.core.logs import configure_logging
 from rental.core.ratelimit import RateLimiter
+from rental.core.security import SecurityHeadersMiddleware
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
 from rental.modules.bookings import admin_web as bookings_admin_web
 from rental.modules.bookings import api as bookings_api
@@ -25,6 +26,7 @@ from rental.modules.bookings import web as bookings_web
 from rental.modules.bookings.emails import EmailRenderer, send_due_emails
 from rental.modules.fleet import admin_web as fleet_admin_web
 from rental.modules.fleet import api as fleet_api
+from rental.modules.fleet import seo as fleet_seo
 from rental.modules.staff import web as staff_web
 from rental.modules.staff.auth import register_auth
 
@@ -90,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = create_templates(settings, app.state.translators)
 
     register_exception_handlers(app)
+    app.add_middleware(SecurityHeadersMiddleware)
     # /en/... -> rrugët e zakonshme me request.state.lang = "en" (shih core/i18n.py)
     app.add_middleware(
         LanguageMiddleware,
@@ -108,22 +111,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(bookings_api.extras_router)
     app.include_router(api_v1)
 
-    # Faqet web (HTML + HTMX).
+    # Faqet web (HTML + HTMX) dhe robots.txt/sitemap.xml.
     app.include_router(bookings_web.router)
+    app.include_router(fleet_seo.router)
 
     # Paneli i adminit (login me llogari stafi).
     app.include_router(staff_web.router)
     app.include_router(bookings_admin_web.router)
     app.include_router(fleet_admin_web.router)
 
-    # Skedarët statikë: të përbashkët + ata të klientit (logo, theme.css).
-    app.mount("/static", StaticFiles(directory=DEFAULT_TEMPLATES.parent / "static"), "static")
-    # Fotot e ngarkuara (makinat etj.).
+    # Skedarët statikë: të përbashkët + ata të klientit (logo, theme.css). Me `?v=<hash>`
+    # (static_url/brand_url në shabllone) ruhen një vit në cache (core/assets.py).
+    app.mount("/static", CachedStaticFiles(directory=DEFAULT_TEMPLATES.parent / "static"), "static")
+    # Fotot e ngarkuara: emrat (uuid) s'ripërdoren kurrë, ndaj cache-i është gjithmonë i gjatë.
     settings.media_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/media", StaticFiles(directory=settings.media_dir), "media")
+    app.mount(
+        "/media", CachedStaticFiles(directory=settings.media_dir, immutable_names=True), "media"
+    )
     branding_static = settings.branding_dir / "static"
     if branding_static.is_dir():
-        app.mount("/brand", StaticFiles(directory=branding_static), "brand")
+        app.mount("/brand", CachedStaticFiles(directory=branding_static), "brand")
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
