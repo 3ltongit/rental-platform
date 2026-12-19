@@ -93,6 +93,8 @@ def _setup(
         language="sq",
         rental_days=3,
         daily_price=Decimal("40"),
+        discount_rate=Decimal("0.10"),
+        discount_min_days=7,
         full_tank_price=full_tank_price,
         daily_km_limit=km_limit,
         extra_km_price=Decimal("0.20") if km_limit else None,
@@ -457,6 +459,14 @@ async def test_reschedule_excludes_itself_from_availability() -> None:
     service, _, _ = _setup(S.CONFIRMED)
     await service.reschedule(1, _reschedule(NOW, 4), now=BEFORE)
     assert service.repo.checked_exclude_id == 1  # type: ignore[attr-defined]
+
+
+async def test_reschedule_uses_the_discount_rule_frozen_on_the_booking() -> None:
+    """Rregulli i ri i konfigurimit s'prek rezervimet ekzistuese."""
+    service, booking, _ = _setup(S.CONFIRMED)
+    booking.discount_rate, booking.discount_min_days = Decimal("0.20"), 5
+    await service.reschedule(1, _reschedule(NOW, 5), now=BEFORE)
+    assert (booking.base_price, booking.discount) == (Decimal("200.00"), Decimal("40.00"))
 
 
 async def test_reschedule_into_taken_period_is_rejected() -> None:

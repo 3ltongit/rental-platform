@@ -7,6 +7,7 @@ from rental.core.exceptions import TooManyRequestsError
 from rental.core.ratelimit import RateLimiter
 from rental.modules.bookings.admin import BookingAdminService
 from rental.modules.bookings.extras import ExtraService
+from rental.modules.bookings.pricing import Discount
 from rental.modules.bookings.repository import BookingRepository, ExtraRepository
 from rental.modules.bookings.service import BookingService
 from rental.modules.customers.deps import CustomerServiceDep
@@ -28,6 +29,9 @@ def get_booking_service(
         staff_emails=settings.staff_notify_emails,
         max_rental_days=settings.max_rental_days,
         max_advance_days=settings.max_booking_advance_days,
+        discount=Discount.from_percent(
+            settings.long_rental_discount_percent, settings.long_rental_discount_min_days
+        ),
     )
 
 

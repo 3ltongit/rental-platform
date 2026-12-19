@@ -4,6 +4,7 @@ Kërkohet fillimisht në `branding/templates/` të klientit, pastaj te shabllone
 Kështu një klient mund të ketë faqe kryesore të ndryshme pa prekur kodin e përbashkët.
 """
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,12 @@ LABELS = {
 }
 
 
+def _percent_text(value: Decimal) -> str:
+    """10 -> "10", 12.50 -> "12.5" (pa zero të tepërta pas presjes)."""
+    text = f"{value:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def create_templates(
     settings: Settings, translators: dict[str, Translator] | None = None
 ) -> Jinja2Templates:
@@ -82,6 +89,12 @@ def create_templates(
     )
     env.globals["company_name"] = settings.company_name
     env.globals["currency"] = settings.currency
+    # Zbritja për qera të gjata (faqja kryesore, faqja e makinës): {"percent": "10", ...}.
+    env.globals["discount"] = {
+        "percent": _percent_text(settings.long_rental_discount_percent),
+        "min_days": settings.long_rental_discount_min_days,
+        "active": settings.long_rental_discount_percent > 0,
+    }
     env.globals["default_language"] = settings.default_language
     env.globals["tagline"] = settings.tagline
     env.globals["brand_color"] = settings.brand_color

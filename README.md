@@ -18,6 +18,12 @@ uv run uvicorn --factory rental.main:create_app --reload
 - `POST /api/v1/bookings` është publik (burimi: `app`). Me `X-API-Key` mund të jepet
   `"source": "phone"` / `"office"` dhe s'ka kufizim kërkesash.
 
+## Zbritja për qera të gjata
+
+`RENTAL_LONG_RENTAL_DISCOUNT_PERCENT` (10) nga `RENTAL_LONG_RENTAL_DISCOUNT_MIN_DAYS` (7) ditë e
+lart; 0 = pa zbritje. Faqja e shfaq sipas këtyre vlerave. Rregulli ngrihet te çdo rezervim
+(si çmimi ditor): kur stafi ndryshon datat, zbatohet rregulli i rezervimit, jo ai aktual.
+
 ## Kufijtë e rezervimeve online
 
 - Deri në `RENTAL_MAX_RENTAL_DAYS` (90) ditë qera dhe `RENTAL_MAX_BOOKING_ADVANCE_DAYS` (365)
@@ -59,6 +65,10 @@ Faqja publike është shqip (`/makinat`) dhe anglisht (`/en/makinat`); paneli mb
 - **Përdorues:** sheh të gjitha rezervimet, por vepron vetëm mbi ato që ka marrë në menaxhim
   ("Merre në menaxhim"). Një rezervim i marrë s'mund ta marrë dot dikush tjetër; superuseri
   mund ta caktojë te kushdo.
+
+Hyrja bllokohet për 15 minuta pas 5 provash të gabuara për të njëjtin email nga e njëjta IP,
+20 provash nga një IP (çdo email) ose 50 provash për një email (nga çdo IP). Kështu një
+i huaj s'e mban dot pronarin jashtë panelit me disa prova nga një adresë tjetër.
 
 Superuseri i parë krijohet nga terminali (fjalëkalimi kërkohet pa u shfaqur, të paktën 10 shenja);
 të tjerët i krijon ai nga paneli:

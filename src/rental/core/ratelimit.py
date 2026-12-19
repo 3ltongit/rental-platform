@@ -29,6 +29,9 @@ class RateLimiter:
         hits = self._recent(key, now)
         return hits is None or len(hits) < self.limit
 
+    def reset(self, key: str) -> None:
+        self._hits.pop(key, None)
+
     def record(self, key: str, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now
         self._hits.setdefault(key, deque()).append(now)

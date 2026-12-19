@@ -139,6 +139,9 @@ class Booking(Base, TimestampMixin):
     rental_days: Mapped[int]
     base_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # ditët x çmimi ditor
     discount: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
+    # Rregulli i zbritjes në momentin e rezervimit (për rillogaritjen kur ndryshojnë datat).
+    discount_rate: Mapped[Decimal] = mapped_column(Numeric(5, 4))  # 0.1000 = 10%
+    discount_min_days: Mapped[int]
     location_fees: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
     extras_total: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))

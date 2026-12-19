@@ -10,8 +10,8 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from rental.core.email import MemorySender
-from rental.modules.bookings.emails import RETRY_DELAYS, EmailRenderer, send_due_emails
+from rental.core.email import Email, MemorySender
+from rental.modules.bookings.emails import LEASE, RETRY_DELAYS, EmailRenderer, send_due_emails
 from rental.modules.bookings.jobs import expire_pending_bookings
 from tests.db.conftest import book, future, make_car, make_category, ok
 
@@ -158,6 +158,52 @@ async def test_parallel_senders_never_send_twice(api: AsyncClient, app: FastAPI)
     await asyncio.gather(_send(app, a), _send(app, b))
     sent = [e.to for e in a.sent + b.sent]
     assert len(sent) == len(set((e.to, e.subject) for e in a.sent + b.sent)) == 12
+
+
+class LockProbeSender(MemorySender):
+    """Gjatë dërgimit provon t'i bllokojë emailet nga një lidhje tjetër, pa pritur."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        super().__init__()
+        self.engine = engine
+
+    async def send(self, email: Email) -> None:
+        async with self.engine.begin() as conn:
+            await conn.execute(text("SELECT id FROM outbound_emails FOR UPDATE NOWAIT"))
+        await super().send(email)
+
+
+async def test_no_rows_are_locked_while_smtp_is_sending(
+    api: AsyncClient, app: FastAPI, engine: AsyncEngine
+) -> None:
+    """Më parë SMTP-ja (deri 20 s x 20 emaile) ndodhte brenda transaksionit me FOR UPDATE."""
+    ok(await book(api, await _car(api), future(0), 2), 201)
+    probe = LockProbeSender(engine)
+    assert await _send(app, probe) == 2  # NOWAIT do të dështonte po të ishin të bllokuar
+    assert [status for *_, status in await _statuses(engine)] == ["sent", "sent"]
+
+
+class Crash(BaseException):
+    """Procesi ndalet (p.sh. kontejneri rinis) në mes të dërgimit."""
+
+
+class CrashingSender(MemorySender):
+    async def send(self, email: Email) -> None:
+        raise Crash
+
+
+async def test_email_interrupted_mid_send_is_retried_after_lease(
+    api: AsyncClient, app: FastAPI, engine: AsyncEngine
+) -> None:
+    app.state.settings = app.state.settings.model_copy(update={"staff_notify_emails": []})
+    ok(await book(api, await _car(api), future(0), 2), 201)
+    now = datetime.now(UTC)
+    with pytest.raises(Crash):
+        await _send(app, CrashingSender(), now)
+    sender = MemorySender()
+    assert await _send(app, sender, now + timedelta(minutes=1)) == 0  # ende i rezervuar
+    assert await _send(app, sender, now + LEASE + timedelta(seconds=1)) == 1
+    assert (await _statuses(engine))[0][2] == "sent"
 
 
 async def test_customer_input_is_escaped_in_emails(api: AsyncClient, app: FastAPI) -> None:

@@ -3,8 +3,9 @@
 1. Shërbimet thërrasin `queue_email(...)`: emaili shtohet te `booking.emails` dhe ruhet në të
    njëjtin transaksion me rezervimin (nëse rezervimi s'ruhet, as emaili s'del).
 2. `send_due_emails(...)` (detyrë në sfond) merr emailet në pritje, krijon përmbajtjen në
-   gjuhën e marrësit (shabllonet `emails/<lloji>.html`) dhe i dërgon; nëse dështon, provon
-   sërish më vonë (1 min, 5 min, 30 min, 2 orë, 6 orë), pastaj e shënon "failed".
+   gjuhën e marrësit (shabllonet `emails/<lloji>.html`) dhe i dërgon jashtë transaksionit;
+   nëse dështon, provon sërish më vonë (1 min, 5 min, 30 min, 2 orë, 6 orë), pastaj e
+   shënon "failed".
 """
 
 import html
@@ -18,6 +19,7 @@ from typing import Any
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import lazyload
 
 from rental.core.config import Settings
 from rental.core.email import Email, EmailSender
@@ -33,6 +35,9 @@ RETRY_DELAYS = (
     timedelta(hours=6),
 )
 BATCH_SIZE = 20
+# Sa kohë i "rezervohet" një email dërguesit që e mori (shih send_due_emails). Më gjatë se
+# dërgimi i një batch-i të tërë (20 x 20 s timeout SMTP), që të mos e marrë një proces tjetër.
+LEASE = timedelta(minutes=10)
 
 # Shabllonet: emailet e klientit përkthehen; ai i stafit është vetëm shqip (te admin/).
 TEMPLATES = {
@@ -108,8 +113,18 @@ async def send_due_emails(
     *,
     now: datetime,
 ) -> int:
-    """Dërgon emailet në pritje. FOR UPDATE SKIP LOCKED: disa procese s'dërgojnë dy herë."""
-    sent = 0
+    """Dërgon emailet në pritje, pa mbajtur transaksion hapur gjatë SMTP-së.
+
+    1. Transaksion i shkurtër: merr emailet (FOR UPDATE SKIP LOCKED), krijon përmbajtjen
+       dhe ua shtyn `next_attempt_at` me LEASE: asnjë proces tjetër s'i merr ndërkohë.
+    2. Dërgimi, jashtë çdo transaksioni: një server SMTP i ngadaltë (deri 20 s për email)
+       s'mban lidhje me databazën as rreshta të bllokuar.
+    3. Për çdo email, një transaksion i shkurtër me rezultatin.
+
+    Nëse procesi ndalet mes 2 dhe 3, emaili provohet sërish pas LEASE: mund të dalë dy
+    herë, por s'humbet.
+    """
+    batch: list[tuple[int, Email | Exception]] = []
     async with sessionmaker() as session, session.begin():
         due = await session.scalars(
             select(OutboundEmail)
@@ -123,20 +138,40 @@ async def send_due_emails(
         )
         for email in due.all():
             try:
-                await sender.send(renderer.render(email))
+                batch.append((email.id, renderer.render(email)))
+            except Exception as exc:  # p.sh. gabim në shabllon: trajtohet si dështim dërgimi
+                batch.append((email.id, exc))
+            email.next_attempt_at = now + LEASE
+
+    sent = 0
+    for email_id, message in batch:
+        error = message if isinstance(message, Exception) else None
+        if isinstance(message, Email):
+            try:
+                await sender.send(message)
             except Exception as exc:  # çdo gabim: provo më vonë, mos e ndal ciklin
-                email.attempts += 1
-                email.last_error = f"{type(exc).__name__}: {exc}"[:500]
-                if email.attempts > len(RETRY_DELAYS):
-                    email.status = EmailStatus.FAILED
-                    logger.error("Emaili %s dështoi përfundimisht: %s", email.id, exc)
-                else:
-                    email.next_attempt_at = now + RETRY_DELAYS[email.attempts - 1]
-                    logger.warning(
-                        "Emaili %s dështoi (prova %d): %s", email.id, email.attempts, exc
-                    )
+                error = exc
+        async with sessionmaker() as session, session.begin():
+            stored = await session.get(
+                OutboundEmail, email_id, options=[lazyload(OutboundEmail.booking)]
+            )
+            if stored is None:  # rezervimi u fshi ndërkohë
                 continue
-            email.status = EmailStatus.SENT
-            email.sent_at = now
-            sent += 1
+            if error is None:
+                stored.status = EmailStatus.SENT
+                stored.sent_at = now
+                sent += 1
+            else:
+                _record_failure(stored, error, now)
     return sent
+
+
+def _record_failure(email: OutboundEmail, exc: Exception, now: datetime) -> None:
+    email.attempts += 1
+    email.last_error = f"{type(exc).__name__}: {exc}"[:500]
+    if email.attempts > len(RETRY_DELAYS):
+        email.status = EmailStatus.FAILED
+        logger.error("Emaili %s dështoi përfundimisht: %s", email.id, exc)
+    else:
+        email.next_attempt_at = now + RETRY_DELAYS[email.attempts - 1]
+        logger.warning("Emaili %s dështoi (prova %d): %s", email.id, email.attempts, exc)
