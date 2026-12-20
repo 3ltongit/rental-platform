@@ -4,11 +4,11 @@
   `LanguageMiddleware` e heq prefiksin para rrugëve, që asnjë rrugë të mos dyfishohet,
   dhe e vendos gjuhën te `request.state.lang`.
 - Tekstet: burimi është shqipja; përkthimet janë te `rental/web/locales/<gjuha>.json`
-  ({"Makinat": "Cars"}), dhe klienti mund t'i mbishkruajë te `branding/locales/<gjuha>.json`.
+  ({"Autoveturat": "Cars"}), dhe klienti mund t'i mbishkruajë te `branding/locales/<gjuha>.json`.
   Kur mungon një përkthim shfaqet shqipja.
-- Shumësi: `ngettext("{n} makinë", "{n} makina", n)`. Në katalog, forma njëjës është çelësi
+- Shumësi: `ngettext("{n} autoveturë", "{n} makina", n)`. Në katalog, forma njëjës është çelësi
   dhe shumësi ka prapashtesën "|plural":
-  {"{n} makinë": "{n} car", "{n} makinë|plural": "{n} cars"}.
+  {"{n} autoveturë": "{n} car", "{n} autoveturë|plural": "{n} cars"}.
 """
 
 import json

@@ -34,7 +34,7 @@
   <header class="site-header">
     <a class="logo" href="{{ url('/') }}"><img src="{{ brand_url('logo.svg') }}" alt="{{ company_name }}" height="40"></a>
     <nav aria-label="{{ _('Kryesore') }}">
-      <a href="{{ url('/makinat') }}" {% if request.url.path.startswith("/makinat") %}aria-current="page"{% endif %}>{{ _("Makinat") }}</a>
+      <a href="{{ url('/makinat') }}" {% if request.url.path.startswith("/makinat") %}aria-current="page"{% endif %}>{{ _("Autoveturat") }}</a>
       {% if contact.phone %}<a class="header-phone" href="{{ contact.phone_href }}" aria-label="{{ contact.phone }}">{{ icon("phone") }} <span class="phone-text">{{ contact.phone }}</span></a>{% endif %}
       {% set langs = lang_urls() %}
       {% if langs | length > 1 %}
@@ -56,7 +56,7 @@
         <p class="footer-title">{{ _("Faqja") }}</p>
         <ul>
           <li><a href="{{ url('/') }}">{{ _("Kreu") }}</a></li>
-          <li><a href="{{ url('/makinat') }}">{{ _("Të gjitha makinat") }}</a></li>
+          <li><a href="{{ url('/makinat') }}">{{ _("Të gjitha autoveturat") }}</a></li>
         </ul>
       </div>
       {% if contact.phone or contact.email or contact.address or contact.whatsapp %}

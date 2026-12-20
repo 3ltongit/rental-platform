@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ company_name }}: {{ _("makina me qera") }}{% endblock %}
+{% block title %}{{ company_name }}: {{ _("autovetura me qera") }}{% endblock %}
 {% block content %}
 {% set has_airport = locations | selectattr("kind.value", "equalto", "airport") | list %}
 
@@ -11,10 +11,10 @@
   </div>
   <div class="cover-inner">
     <div class="hero-home">
-      <h1>{{ _("Makina me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
+      <h1>{{ _("Autovetura me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
       <p class="lead">{{ _(tagline) }}</p>
       {# Shirit horizontal (desktop): skena (dielli, rruga, makina) mbetet e dukshme djathtas. #}
-      <form class="hero-search" action="{{ url('/makinat') }}" method="get" aria-label="{{ _('Gjeni makinën tuaj') }}">
+      <form class="hero-search" action="{{ url('/makinat') }}" method="get" aria-label="{{ _('Gjeni autoveturën tuaj') }}">
         <label class="hero-field">
           <span>{{ icon("calendar") }} {{ _("Marrja") }}</span>
           <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required>
@@ -23,12 +23,12 @@
           <span>{{ icon("calendar") }} {{ _("Kthimi") }}</span>
           <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required>
         </label>
-        <button type="submit">{{ _("Shiko makinat e lira") }} {{ icon("arrow-right") }}</button>
+        <button type="submit">{{ _("Shiko autoveturat e lira") }} {{ icon("arrow-right") }}</button>
       </form>
       <p class="hero-note">{{ _("Shihni çmimin total para se të rezervoni.") }}</p>
       {% if car_count %}
       <ul class="trust">
-        <li>{{ icon("check") }}{{ _n("{n} makinë", "{n} makina", car_count) }}</li>
+        <li>{{ icon("check") }}{{ _n("{n} autoveturë", "{n} autovetura", car_count) }}</li>
         {% if min_price %}<li>{{ icon("tag") }}{{ _("nga {price} në ditë", price=min_price ~ " " ~ currency) }}</li>{% endif %}
         <li>{{ icon("wallet") }}{{ _("Pagesa në marrje") }}</li>
       </ul>
@@ -41,8 +41,8 @@
 {% if category_cards | length > 1 %}
 <section class="home-section">
   <div class="section-head">
-    <h2>{{ _("Zgjidhni llojin e makinës") }}</h2>
-    <p>{{ _("Gjeni makinën që i përshtatet udhëtimit tuaj.") }}</p>
+    <h2>{{ _("Zgjidhni llojin e autoveturës") }}</h2>
+    <p>{{ _("Gjeni autoveturën që i përshtatet udhëtimit tuaj.") }}</p>
   </div>
   <div class="center-grid">
     {% for item in category_cards %}
@@ -53,7 +53,7 @@
       </div>
       <div class="tile-body">
         <strong>{{ item.category.name | tr }}</strong>
-        <span class="muted">{{ _n("{n} makinë", "{n} makina", item.count) }} · {{ _("nga {price} në ditë", price=item.from_price ~ " " ~ currency) }}</span>
+        <span class="muted">{{ _n("{n} autoveturë", "{n} autovetura", item.count) }} · {{ _("nga {price} në ditë", price=item.from_price ~ " " ~ currency) }}</span>
       </div>
     </a>
     {% endfor %}
@@ -65,11 +65,11 @@
 {% if featured %}
 <section class="home-section">
   <div class="section-head">
-    <h2>{{ _("Makinat tona") }}</h2>
+    <h2>{{ _("Autoveturat tona") }}</h2>
     <p>{{ _("Çmimet ditore; totali llogaritet sipas datave tuaja.") }}</p>
   </div>
   <div class="car-grid">{% for car in featured %}{% include "partials/car_card.html" %}{% endfor %}</div>
-  <div class="section-more"><a class="button button-ghost" href="{{ url('/makinat') }}">{{ _("Shiko të gjitha makinat") }}</a></div>
+  <div class="section-more"><a class="button button-ghost" href="{{ url('/makinat') }}">{{ _("Shiko të gjitha autoveturat") }}</a></div>
 </section>
 {% endif %}
 
@@ -83,14 +83,14 @@
     <div class="benefit card"><span class="benefit-icon">{{ icon("wallet") }}</span>
       <h3>{{ _("Çmimi total që në fillim") }}</h3><p class="muted">{{ _("Shihni sa paguani, me shtesat dhe tarifat, para se të rezervoni.") }}</p></div>
     <div class="benefit card"><span class="benefit-icon">{{ icon("shield") }}</span>
-      <h3>{{ _("Pagesa në marrje") }}</h3><p class="muted">{{ _("Rezervoni tani pa kartë; paguani kur merrni makinën.") }}</p></div>
+      <h3>{{ _("Pagesa në marrje") }}</h3><p class="muted">{{ _("Rezervoni tani pa kartë; paguani kur merrni autoveturën.") }}</p></div>
     {% if discount.active %}
     <div class="benefit card"><span class="benefit-icon">{{ icon("percent") }}</span>
       <h3>{{ _("{percent}% zbritje për qera të gjata", percent=discount.percent) }}</h3><p class="muted">{{ _("Për qera {days} ditë e lart, zbritja llogaritet automatikisht.", days=discount.min_days) }}</p></div>
     {% endif %}
     {% if has_airport %}
     <div class="benefit card"><span class="benefit-icon">{{ icon("plane") }}</span>
-      <h3>{{ _("Marrje në aeroport") }}</h3><p class="muted">{{ _("Ju presim në mbërritje; makina gati sapo zbrisni.") }}</p></div>
+      <h3>{{ _("Marrje në aeroport") }}</h3><p class="muted">{{ _("Ju presim në mbërritje; autovetura gati sapo zbrisni.") }}</p></div>
     {% endif %}
   </div>
 </section>
@@ -102,9 +102,9 @@
     <p>{{ _("Tre hapa, disa minuta.") }}</p>
   </div>
   <ol class="steps">
-    <li><span class="step-no">1</span><h3>{{ _("Zgjidhni datat") }}</h3><p class="muted">{{ _("Shihni menjëherë cilat makina janë të lira.") }}</p></li>
-    <li><span class="step-no">2</span><h3>{{ _("Rezervoni online") }}</h3><p class="muted">{{ _("Zgjidhni makinën, shtesat dhe pikën e marrjes.") }}</p></li>
-    <li><span class="step-no">3</span><h3>{{ _("Ne ju konfirmojmë") }}</h3><p class="muted">{{ _("Ju kontaktojmë dhe makina ju pret në orën e caktuar.") }}</p></li>
+    <li><span class="step-no">1</span><h3>{{ _("Zgjidhni datat") }}</h3><p class="muted">{{ _("Shihni menjëherë cilat autovetura janë të lira.") }}</p></li>
+    <li><span class="step-no">2</span><h3>{{ _("Rezervoni online") }}</h3><p class="muted">{{ _("Zgjidhni autoveturën, shtesat dhe pikën e marrjes.") }}</p></li>
+    <li><span class="step-no">3</span><h3>{{ _("Ne ju konfirmojmë") }}</h3><p class="muted">{{ _("Ju kontaktojmë dhe autovetura ju pret në orën e caktuar.") }}</p></li>
   </ol>
 </section>
 
@@ -113,7 +113,7 @@
 <section class="home-section">
   <div class="section-head">
     <h2>{{ _("Ku na gjeni") }}</h2>
-    <p>{{ _("Merrni dhe ktheni makinën ku ju përshtatet.") }}</p>
+    <p>{{ _("Merrni dhe ktheni autoveturën ku ju përshtatet.") }}</p>
   </div>
   <div class="center-grid">
     {% for loc in locations %}

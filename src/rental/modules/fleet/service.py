@@ -41,13 +41,13 @@ class FleetService:
         """Edhe e çaktivizuar (për panelin)."""
         car = await self.repo.get(car_id)
         if car is None:
-            raise NotFoundError("Makina nuk u gjet.")
+            raise NotFoundError("Autovetura nuk u gjet.")
         return car
 
     async def get_car(self, car_id: int) -> Car:
         car = await self.repo.get(car_id)
         if car is None or not car.is_active:
-            raise NotFoundError("Makina nuk u gjet.")
+            raise NotFoundError("Autovetura nuk u gjet.")
         return car
 
     async def get_location(self, location_id: int | None) -> Location | None:
@@ -70,7 +70,7 @@ class FleetService:
         """Admini: edhe makinat e çaktivizuara mund të ndryshohen (p.sh. riaktivizohen)."""
         car = await self.repo.get(car_id)
         if car is None:
-            raise NotFoundError("Makina nuk u gjet.")
+            raise NotFoundError("Autovetura nuk u gjet.")
         changes = data.changes()
 
         await self._check_unique(
@@ -96,7 +96,7 @@ class FleetService:
         """Përdoret nga rezervimet në dorëzim/kthim. Kilometrazhi vetëm rritet."""
         car = await self.repo.get(car_id)
         if car is None:
-            raise NotFoundError("Makina nuk u gjet.")
+            raise NotFoundError("Autovetura nuk u gjet.")
         if car.odometer_km is None or km > car.odometer_km:
             car.odometer_km = km
             await self.repo.save(car)

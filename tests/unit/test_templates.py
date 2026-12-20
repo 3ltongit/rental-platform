@@ -30,16 +30,16 @@ def test_tr_uses_page_language_then_default_then_any(settings: Settings) -> None
 
 
 def test_gettext_and_labels_follow_language(settings: Settings) -> None:
-    assert _render(settings, '{{ _("Makinat") }}', "sq") == "Makinat"
-    assert _render(settings, '{{ _("Makinat") }}', "en") == "Cars"
+    assert _render(settings, '{{ _("Autoveturat") }}', "sq") == "Autoveturat"
+    assert _render(settings, '{{ _("Autoveturat") }}', "en") == "Cars"
     assert _render(settings, '{{ "diesel" | label }}', "en") == "Diesel"
     assert _render(settings, '{{ "diesel" | label }}', "sq") == "Naftë"
 
 
 def test_plurals(settings: Settings) -> None:
-    source = '{{ _n("{n} makinë", "{n} makina", count) }}'
-    assert _render(settings, source, "sq", count=1) == "1 makinë"
-    assert _render(settings, source, "sq", count=3) == "3 makina"
+    source = '{{ _n("{n} autoveturë", "{n} autovetura", count) }}'
+    assert _render(settings, source, "sq", count=1) == "1 autoveturë"
+    assert _render(settings, source, "sq", count=3) == "3 autovetura"
     assert _render(settings, source, "en", count=1) == "1 car"
     assert _render(settings, source, "en", count=3) == "3 cars"
 

@@ -373,6 +373,17 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 @media (max-width: 520px) { .header-phone { font-size: .85rem; padding: .35rem .7rem !important; } }
 /* Telefona të vegjël: numri si ikonë (lidhja tel: mbetet) */
 @media (max-width: 480px) { .header-phone .phone-text { display: none; } .site-header nav { gap: .1rem; } }
+/* Telefona të ngushtë: logoja mund të tkurret, lidhjet më të ngjeshura, që ndërruesi i gjuhës
+   të mos dalë jashtë ekranit (p.sh. me "Autoveturat"). */
+.site-header .logo { min-width: 0; margin-right: .5rem; }
+.site-header .logo img { max-width: 100%; }
+.site-header nav { flex-shrink: 0; }
+@media (max-width: 420px) {
+  .site-header img { height: 30px; }
+  .site-header nav a { padding: .4rem .55rem; }
+  .lang-switch { margin-left: .15rem; }
+  .site-header nav .lang-switch a { padding: .3rem .45rem; }
+}
 
 .site-footer { margin-top: 3rem; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 1.5rem; border-top: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: .95rem; }
 .footer-grid { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; }
@@ -402,7 +413,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
 
 /* Teksti i kopertinës: majtas, mbi pjesën më të errët të qiellit (stilet te "Kopertina"). */
 .hero-home { max-width: 760px; }
-.hero-home h1 { font-size: clamp(2.2rem, 1.3rem + 3.6vw, 3.9rem); line-height: 1.04; letter-spacing: -.03em; margin-bottom: 1rem; max-width: 15ch; }
+.hero-home h1 { font-size: clamp(2.2rem, 1.3rem + 3.6vw, 3.9rem); line-height: 1.04; letter-spacing: -.03em; margin-bottom: 1rem; max-width: 19ch; text-wrap: balance; }
 .hero-home .accent { color: var(--primary-ink); }
 .hero-home .lead { font-size: clamp(1.05rem, 1rem + .3vw, 1.2rem); color: var(--color-muted); max-width: 46ch; margin: 0 0 1.75rem; }
 .trust { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -549,9 +560,7 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
 /* Lëvizje e lehtë: drita e perëndimit "merr frymë", dritat e makinës ndriçojnë. */
 @media (prefers-reduced-motion: no-preference) {
   .cover-glow { animation: cover-glow 7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-  .cover-tail { animation: cover-tail 3.5s ease-in-out infinite alternate; }
   @keyframes cover-glow { from { opacity: .85; transform: scale(1); } to { opacity: 1; transform: scale(1.05); } }
-  @keyframes cover-tail { from { opacity: .55; } to { opacity: 1; } }
   .hero-home > * { animation: cover-in .7s var(--ease-out) both; }
   .hero-home > :nth-child(2) { animation-delay: .06s; }
   .hero-home > :nth-child(3) { animation-delay: .12s; }

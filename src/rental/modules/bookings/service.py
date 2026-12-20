@@ -73,12 +73,12 @@ def check_driver(car: Car, birth_date: date, license_issued_on: date, on: date) 
     """Mosha dhe vjetërsia e patentës në datën `on` sipas rregullave të makinës."""
     if _years_between(birth_date, on) < car.effective_min_driver_age:
         raise DomainError(
-            "Shoferi duhet të jetë të paktën {age} vjeç për këtë makinë.",
+            "Shoferi duhet të jetë të paktën {age} vjeç për këtë autoveturë.",
             age=car.effective_min_driver_age,
         )
     if _years_between(license_issued_on, on) < car.effective_min_license_years:
         raise DomainError(
-            "Patenta duhet të jetë të paktën {years} vjeçare për këtë makinë.",
+            "Patenta duhet të jetë të paktën {years} vjeçare për këtë autoveturë.",
             years=car.effective_min_license_years,
         )
 
@@ -163,7 +163,7 @@ class BookingService:
         pickup = await self.fleet.get_location(pickup_location_id)
         dropoff = await self.fleet.get_location(dropoff_location_id)
         if not await self.repo.is_car_available(car.id, pickup_at, return_at):
-            raise ConflictError("Makina nuk është e lirë në këto data.")
+            raise ConflictError("Autovetura nuk është e lirë në këto data.")
 
         booking_extras = await self._booking_extras(extras, rental_days(pickup_at, return_at))
         price = calculate_price(

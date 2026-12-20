@@ -267,7 +267,7 @@ async def car_page(
     """Faqja prezantuese: /makinat/3-toyota-yaris (mjafton edhe /makinat/3)."""
     match = re.match(r"\d+", ref)
     if match is None:
-        raise NotFoundError("Makina nuk u gjet.")
+        raise NotFoundError("Autovetura nuk u gjet.")
     car = await service.fleet.get_car(int(match.group()))  # 404 edhe për të çaktivizuarat
     if ref != car.slug:
         # Një adresë e vetme për çdo makinë (SEO); datat e zgjedhura ruhen.
