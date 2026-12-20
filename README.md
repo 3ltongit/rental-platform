@@ -244,6 +244,34 @@ docker compose exec app python -m rental.cli anonymize            # --days N pë
   `X-Frame-Options`, `Permissions-Policy`). Pa CSP, që shabllonet e klientit të mund të
   shtojnë skripte (analitika, chat).
 
+## Metrikat
+
+Në memorien e procesit (nisin nga zero pas çdo rinisjeje), plus radha e emaileve nga
+databaza:
+
+- **Paneli → Sistemi** (`/admin/sistemi`, vetëm superuseri): emailet e dështuara dhe të
+  dërguara në 24 orët e fundit, emailet në pritje (sa po riprovohen dhe sa vonohet më i
+  vjetri), gjendja e detyrave në sfond (suksesi i fundit, dështimet, gabimi i fundit) dhe
+  rrugët më të ngadalta (mesatarja, p95, gabimet 5xx).
+- **`/metrics`** në formatin e Prometheus, me `X-API-Key: <RENTAL_ADMIN_API_KEY>` ose
+  `Authorization: Bearer <RENTAL_ADMIN_API_KEY>`, për një sistem monitorimi:
+
+  ```yaml
+  scrape_configs:
+    - job_name: rental-emri-klientit
+      scheme: https
+      static_configs: [{targets: ["www.autoalba.al"]}]
+      authorization: {credentials: "<RENTAL_ADMIN_API_KEY>"}
+  ```
+
+  Seritë: `rental_http_request_duration_seconds` (histogram sipas metodës dhe rrugës),
+  `rental_http_server_errors_total`, `rental_job_runs_total`, `rental_job_failures_total`,
+  `rental_job_last_success_timestamp_seconds`, `rental_email_outbox{state}`,
+  `rental_email_outbox_overdue_seconds`, `rental_email_last_day{result}`, `rental_info`.
+  Alarme të dobishme: `rental_email_outbox{state="failed"}` rritet, vonesa e emaileve mbi
+  15 min, ose suksesi i fundit i një detyre më i vjetër se 2 cikle.
+- Kërkesat mbi 2 s shënohen edhe në log (`Kërkesë e ngadaltë: ...`).
+
 ## Log-et
 
 `docker compose logs -f app`: kërkesat (uvicorn) dhe mesazhet e aplikacionit (emailet,

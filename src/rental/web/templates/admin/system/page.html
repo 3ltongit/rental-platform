@@ -1,0 +1,65 @@
+{% extends "admin/base.html" %}
+{% block title %}Sistemi{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Sistemi</h1></div>
+<p class="muted small">Versioni {{ version }} · punon prej {{ uptime }}. Numrat e kërkesave dhe të detyrave nisin nga zero pas çdo rinisjeje; radha e emaileve lexohet nga databaza.</p>
+
+{% set o = outbox %}
+<div class="stats">
+  <div class="stat card {% if o.failed_last_day %}stat-alert{% endif %}">
+    <span class="stat-value">{{ o.failed_last_day }}</span>
+    <span class="stat-label">Emaile të dështuara (24 orë)</span>
+  </div>
+  <div class="stat card {% if o.overdue_seconds > 600 %}stat-alert{% endif %}">
+    <span class="stat-value">{{ o.pending }}</span>
+    <span class="stat-label">Emaile në pritje{% if o.retrying %}, {{ o.retrying }} po riprovohen{% endif %}{% if o.overdue_seconds > 60 %}; më i vonuari {{ overdue(o.overdue_seconds) }}{% endif %}</span>
+  </div>
+  <div class="stat card">
+    <span class="stat-value">{{ o.sent_last_day }}</span>
+    <span class="stat-label">Emaile të dërguara (24 orë)</span>
+  </div>
+  <div class="stat card {% if server_errors %}stat-alert{% endif %}">
+    <span class="stat-value">{{ server_errors }}</span>
+    <span class="stat-label">Gabime serveri (5xx) nga {{ requests }} kërkesa</span>
+  </div>
+</div>
+
+<section class="card panel">
+  <h2>Detyrat në sfond</h2>
+  {% if jobs %}
+  <table class="table">
+    <thead><tr><th>Detyra</th><th>Gjendja</th><th>Suksesi i fundit</th><th>Ekzekutime</th><th>Dështime</th></tr></thead>
+    <tbody>{% for j in jobs %}
+    <tr>
+      <td><strong>{{ j.name }}</strong>{% if j.last_error and j.failing %}<br><small class="muted">{{ j.last_error }}</small>{% endif %}</td>
+      <td>{% if j.failing %}<span class="badge badge-cancelled">Po dështon</span>{% else %}<span class="badge badge-active">Në rregull</span>{% endif %}</td>
+      <td>{{ j.last_success }}</td>
+      <td>{{ j.runs }}</td>
+      <td>{{ j.failures }}{% if j.last_failure %} <small class="muted">(e fundit {{ j.last_failure }})</small>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p class="muted">Asnjë detyrë s'ka punuar ende që nga nisja.</p>
+  {% endif %}
+</section>
+
+<section class="card panel">
+  <h2>Koha e përgjigjes</h2>
+  {% if routes %}
+  <p class="muted small">Rrugët më të ngadalta. p95: 95% e kërkesave përgjigjen brenda kësaj kohe (sipas intervaleve 50 ms … 10 s).</p>
+  <table class="table">
+    <thead><tr><th>Rruga</th><th>Kërkesa</th><th>Mesatarja</th><th>p95</th><th>Gabime 5xx</th></tr></thead>
+    <tbody>{% for r in routes %}
+    <tr>
+      <td><code>{{ r.method }} {{ r.route }}</code></td>
+      <td>{{ r.count }}</td>
+      <td>{{ r.average }}</td>
+      <td>{{ r.p95 }}</td>
+      <td>{% if r.errors %}<span class="badge badge-cancelled">{{ r.errors }}</span>{% else %}0{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p class="muted">Asnjë kërkesë ende.</p>
+  {% endif %}
+</section>
+{% endblock %}
