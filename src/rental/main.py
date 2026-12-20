@@ -2,12 +2,15 @@
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from importlib.metadata import version
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, status
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from rental.core.assets import CachedStaticFiles
 from rental.core.config import Settings, get_settings
@@ -29,6 +32,11 @@ from rental.modules.fleet import api as fleet_api
 from rental.modules.fleet import seo as fleet_seo
 from rental.modules.staff import web as staff_web
 from rental.modules.staff.auth import register_auth
+
+logger = logging.getLogger(__name__)
+
+# /health/ready: sa pret databazën para se të thotë "s'jam gati".
+READY_TIMEOUT_SECONDS = 3
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -134,6 +142,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
+        """Liveness: procesi përgjigjet. S'prek databazën (një DB e rënë s'e rinis app-in)."""
+        return {"status": "ok", "version": app.version}
+
+    @app.get("/health/ready", tags=["system"], response_model=None)
+    async def ready() -> dict[str, str] | JSONResponse:
+        """Readiness: aplikacioni mund të shërbejë, d.m.th. databaza përgjigjet."""
+        try:
+            async with asyncio.timeout(READY_TIMEOUT_SECONDS), engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        except Exception:
+            logger.warning("readiness: databaza s'përgjigjet", exc_info=True)
+            return JSONResponse(
+                {"status": "unavailable", "version": app.version},
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         return {"status": "ok", "version": app.version}
 
     return app

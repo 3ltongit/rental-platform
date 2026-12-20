@@ -10,8 +10,13 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Çelësat e prodhimit: të paktën kaq shkronja (secrets.token_urlsafe(32) jep 43).
+MIN_PROD_KEY_LENGTH = 32
+# Vlerat shembull te .env.example: një instalim që i lë ashtu s'duhet të niset.
+_EXAMPLE_PREFIX = "ndrysho-me-nje-vlere"
 
 
 class Settings(BaseSettings):
@@ -101,6 +106,35 @@ class Settings(BaseSettings):
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError(f"Zonë kohore e panjohur: {value}") from exc
         return value
+
+    @model_validator(mode="after")
+    def _safe_for_production(self) -> "Settings":
+        """Në prodhim: refuzo nisjen me konfigurim që do të dukej se punon por s'punon.
+
+        P.sh. me `console` emailet shënoheshin "dërguar" pa u dërguar kurrë.
+        """
+        if self.environment != "prod":
+            return self
+        problems: list[str] = []
+        if self.email_backend != "smtp":
+            problems.append("RENTAL_EMAIL_BACKEND duhet të jetë 'smtp' (console s'dërgon)")
+        else:
+            if not self.smtp_host:
+                problems.append("RENTAL_SMTP_HOST mungon")
+            if not self.email_from:
+                problems.append("RENTAL_EMAIL_FROM mungon")
+        for name, key in (
+            ("RENTAL_ADMIN_API_KEY", self.admin_api_key),
+            ("RENTAL_SECRET_KEY", self.secret_key),
+        ):
+            value = key.get_secret_value()
+            if value.startswith(_EXAMPLE_PREFIX):
+                problems.append(f"{name} ka ende vlerën shembull të .env.example")
+            elif len(value) < MIN_PROD_KEY_LENGTH:
+                problems.append(f"{name} duhet të ketë të paktën {MIN_PROD_KEY_LENGTH} shkronja")
+        if problems:
+            raise ValueError("Konfigurim i pasigurt për prodhim: " + "; ".join(problems))
+        return self
 
     @property
     def tz(self) -> ZoneInfo:

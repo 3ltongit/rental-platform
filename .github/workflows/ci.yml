@@ -1,5 +1,8 @@
 name: CI
 
+# Actions-et janë të fiksuara me SHA (një tag mund të zhvendoset); Dependabot i përditëson
+# (.github/dependabot.yml). Komenti pas SHA-së tregon versionin.
+
 on:
   push:
     branches: [main]
@@ -27,14 +30,20 @@ jobs:
       # Me këtë variabël ekzekutohen edhe testet `db` (pa të anashkalohen, si lokalisht).
       RENTAL_TEST_DATABASE_URL: postgresql+asyncpg://rental:rental@localhost:5432/rental_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       # --locked: dështon nëse uv.lock nuk përputhet me pyproject.toml (harruar `uv lock`).
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src
+      # Dështon kur mbulimi bie nën pragun te pyproject.toml ([tool.coverage.report]).
       - run: uv run pytest --cov
+      # Varësitë e prodhimit (uv.lock) kundër bazës së dobësive të njohura (PyPI/OSV).
+      - name: Skanimi i varësive
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt > requirements.txt
+          uvx pip-audit --strict --disable-pip --no-deps -r requirements.txt
 
   image:
     # Çdo tag v1.2.3 ndërton një image të versionuar për të gjithë klientët.
@@ -45,13 +54,13 @@ jobs:
       packages: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           push: true
           tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}

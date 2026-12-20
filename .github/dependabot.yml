@@ -1,0 +1,19 @@
+# Përditësime javore: varësitë Python (uv.lock), GitHub Actions (SHA-të te ci.yml) dhe
+# image-i bazë i Dockerfile. Çdo PR kalon nga CI-ja si çdo ndryshim tjetër.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

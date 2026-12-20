@@ -1,6 +1,8 @@
 """Kufizimi i kërkesave sipas një çelësi (p.sh. IP-ja): të shumtën `limit` brenda `window`.
 
-Në memorie, për çdo proces: mjafton për një server të vetëm (si instalimi te çdo klient).
+Në memorie, për çdo proces: mjafton për një server të vetëm me NJË proces uvicorn (si
+instalimi te çdo klient, shih Dockerfile). Me disa procese ose replika çdo njëri ka
+numëruesin e vet dhe kufiri shumëzohet: atëherë duhet një kufizues i përbashkët (Redis).
 """
 
 import time
@@ -28,6 +30,24 @@ class RateLimiter:
         now = time.monotonic() if now is None else now
         hits = self._recent(key, now)
         return hits is None or len(hits) < self.limit
+
+    def acquire(self, key: str, now: float | None = None) -> float | None:
+        """Kontrollon dhe zë një vend në të njëjtin hap; kthen biletën ose None kur s'ka vend.
+
+        Pa asnjë `await` mes kontrollit dhe regjistrimit, ndaj kërkesat paralele në të
+        njëjtin proces s'mund ta kalojnë kufirin. Liroje me `release` kur veprimi dështon.
+        """
+        now = time.monotonic() if now is None else now
+        if not self.allowed(key, now):
+            return None
+        self.record(key, now)
+        return now
+
+    def release(self, key: str, ticket: float) -> None:
+        """Kthen vendin e zënë me `acquire` (veprimi dështoi, s'duhet numëruar)."""
+        hits = self._hits.get(key)
+        if hits is not None and ticket in hits:
+            hits.remove(ticket)
 
     def reset(self, key: str) -> None:
         self._hits.pop(key, None)

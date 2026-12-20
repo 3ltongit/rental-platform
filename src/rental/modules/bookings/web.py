@@ -28,8 +28,7 @@ from rental.core.templates import is_htmx
 from rental.modules.bookings.deps import (
     BookingServiceDep,
     ExtraServiceDep,
-    check_booking_rate,
-    record_booking,
+    booking_rate_slot,
 )
 from rental.modules.bookings.models import BookingSource, Extra
 from rental.modules.bookings.pricing import calculate_price
@@ -431,13 +430,12 @@ async def booking_submit(
         )
 
     try:
-        check_booking_rate(request)
-        booking = await service.create_booking(data, source=BookingSource.WEB, now=now)
+        with booking_rate_slot(request):
+            booking = await service.create_booking(data, source=BookingSource.WEB, now=now)
     except DomainError as exc:
         return await form_again(
             FormState(values, message=translate_error(request, exc)), exc.status_code
         )
-    record_booking(request)
 
     context = {"booking": booking, "car": car, "email": data.customer.email}
     return templates.TemplateResponse(request, "booking/_confirmed.html", context)

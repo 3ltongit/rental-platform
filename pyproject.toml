@@ -84,3 +84,9 @@ branch = true
 # SQLAlchemy async kalon nëpër greenlet: pa këtë, rreshtat pas çdo `await` që prek
 # databazën dukeshin të patestuar (mbulimi dilte 89% në vend të 95%).
 concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+# CI (`pytest --cov`, me PostgreSQL) dështon nën këtë prag. Me të gjitha testet mbulimi
+# ishte 96% (2026-12-20). Lokalisht pa RENTAL_TEST_DATABASE_URL testet `db` anashkalohen
+# dhe pragu s'arrihet: përdor `pytest` pa `--cov`.
+fail_under = 94

@@ -41,24 +41,27 @@ class CarImageService:
             raise DomainError(f"Një makinë mund të ketë deri në {MAX_IMAGES_PER_CAR} foto.")
 
         folder = f"cars/{car_id}"
-        path = await self.storage.save(folder, processed.full, processed.extension)
-        thumb_path = await self.storage.save(folder, processed.thumb, processed.extension)
-        image = CarImage(
-            car_id=car_id,
-            path=path,
-            thumb_path=thumb_path,
-            width=processed.width,
-            height=processed.height,
-            alt=alt,
-            # Pa renditje: shkon e fundit.
-            sort_order=sort_order if sort_order is not None else count,
-        )
+        saved: list[str] = []
         try:
+            path = await self.storage.save(folder, processed.full, processed.extension)
+            saved.append(path)
+            thumb_path = await self.storage.save(folder, processed.thumb, processed.extension)
+            saved.append(thumb_path)
+            image = CarImage(
+                car_id=car_id,
+                path=path,
+                thumb_path=thumb_path,
+                width=processed.width,
+                height=processed.height,
+                alt=alt,
+                # Pa renditje: shkon e fundit.
+                sort_order=sort_order if sort_order is not None else count,
+            )
             return await self.repo.save(image)
         except Exception:
-            # Mos lër skedarë jetimë në disk.
-            await self.storage.delete(path)
-            await self.storage.delete(thumb_path)
+            # Mos lër skedarë jetimë në disk: as kur dështon thumbnail-i, as databaza.
+            for saved_path in saved:
+                await self.storage.delete(saved_path)
             raise
 
     async def update(self, car_id: int, image_id: int, data: CarImageUpdate) -> CarImage:

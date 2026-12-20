@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -61,17 +63,26 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
-def check_booking_rate(request: Request) -> None:
-    """Para krijimit: a ka krijuar kjo IP shumë rezervime këtë orë?"""
+@contextmanager
+def booking_rate_slot(request: Request) -> Iterator[None]:
+    """Zë një vend në kufirin e IP-së PARA krijimit dhe e liron nëse krijimi dështon.
+
+    Kontrolli dhe zënia bëhen në një hap (`RateLimiter.acquire`): disa kërkesa paralele
+    nga e njëjta IP s'mund ta kalojnë kufirin para se ndonjëra të numërohet. Numërohen
+    vetëm rezervimet e krijuara, jo gabimet e formularit (makina e zënë etj.).
+    """
     limiter: RateLimiter | None = request.app.state.booking_limiter
-    if limiter is not None and not limiter.allowed(_client_ip(request)):
+    if limiter is None:
+        yield
+        return
+    ip = _client_ip(request)
+    ticket = limiter.acquire(ip)
+    if ticket is None:
         raise TooManyRequestsError(
             "Shumë rezervime nga e njëjta adresë. Provoni përsëri më vonë ose na kontaktoni."
         )
-
-
-def record_booking(request: Request) -> None:
-    """Pas krijimit: numërohen vetëm rezervimet e krijuara, jo gabimet e formularit."""
-    limiter: RateLimiter | None = request.app.state.booking_limiter
-    if limiter is not None:
-        limiter.record(_client_ip(request))
+    try:
+        yield
+    except BaseException:
+        limiter.release(ip, ticket)
+        raise
