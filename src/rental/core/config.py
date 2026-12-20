@@ -64,6 +64,14 @@ class Settings(BaseSettings):
     # "Auto Alba shpk, NIPT L12345678A". Bosh = emri i kompanisë.
     legal_name: str | None = None
     tagline: str = "Autovetura me qera, pa surpriza në çmim."
+    # Orari i punës, si tekst në gjuhën kryesore (p.sh. "Çdo ditë, 08:00-22:00"). Bosh = s'shfaqet.
+    opening_hours: str | None = None
+    opening_hours_en: str | None = None  # përkthimi (faqja në anglisht); bosh = si më sipër
+    # Rrjetet sociale: adresa e plotë e profilit (https://...). Bosh = s'shfaqet.
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_tiktok: str | None = None
+    social_youtube: str | None = None
 
     # Fotot e ngarkuara (shërbehen te /media). Në Docker: volum i përhershëm.
     media_dir: Path = Path("media")
@@ -112,6 +120,13 @@ class Settings(BaseSettings):
 
     # Pagesat: shto emrin këtu kur shtohet një ofrues i ri te payments/providers.
     payment_provider: Literal["cash"] = "cash"
+
+    @field_validator("social_facebook", "social_instagram", "social_tiktok", "social_youtube")
+    @classmethod
+    def _https_url(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith("https://"):
+            raise ValueError("Lidhja e rrjetit social duhet të nisë me https://")
+        return value or None
 
     @field_validator("timezone")
     @classmethod

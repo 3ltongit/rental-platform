@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ company_name }}: {{ _("autovetura me qera") }}{% endblock %}
+{% block head %}{% include "partials/business_jsonld.html" %}{% endblock %}
 {% block content %}
 {% set has_airport = locations | selectattr("kind.value", "equalto", "airport") | list %}
 

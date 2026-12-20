@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import content as c with context %}
+{% block title %}{{ c.title }} · {{ company_name }}{% endblock %}
+{% block description %}{{ c.intro }}{% endblock %}
+{% block head %}
+{# Pyetjet si të dhëna të strukturuara (Google mund t'i shfaqë te rezultatet). #}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org", "@type": "FAQPage",
+  "mainEntity": c.faqs | map("faq_entity") | list
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <h1>{{ c.title }}</h1>
+  <p class="lead">{{ c.intro }}</p>
+</section>
+<div class="faq-list">
+  {% for question, answer in c.faqs %}
+  <details class="faq-item card" {% if loop.first %}open{% endif %}>
+    <summary>{{ question }}</summary>
+    <div class="faq-answer">{{ answer }}</div>
+  </details>
+  {% endfor %}
+</div>
+<aside class="page-cta card">
+  <div>
+    <h2>{{ _("S'e gjetët përgjigjen?") }}</h2>
+    <p class="muted">{{ _("Na shkruani ose na telefononi: përgjigjemi shpejt.") }}</p>
+  </div>
+  <a class="button" href="{{ url('/kontakt') }}">{{ _("Na kontaktoni") }}</a>
+</aside>
+{% endblock %}

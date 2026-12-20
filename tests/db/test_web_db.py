@@ -307,7 +307,8 @@ async def test_sitemap_lists_every_public_page_in_every_language(api: AsyncClien
     assert response.headers["content-type"].startswith("application/xml")
     xml = response.text
     site = "http://localhost:8000"
-    for path in ("", "/makinat", "/privatesia", f"/makinat/{car_id}-toyota-yaris"):
+    pages = ("", "/makinat", "/kontakt", "/pyetje-te-shpeshta", "/kushtet-e-qerase", "/privatesia")
+    for path in (*pages, f"/makinat/{car_id}-toyota-yaris"):
         assert f"<loc>{site}{path or '/'}</loc>" in xml
         assert f"<loc>{site}/en{path}</loc>" in xml
     assert 'hreflang="en"' in xml
@@ -368,3 +369,22 @@ async def test_home_hides_categories_whose_cars_are_all_inactive(api: AsyncClien
     page = (await api.get("/")).text
     assert "?kategoria=ekonomike" in page and "?kategoria=suv" in page
     assert "?kategoria=luksoze" not in page
+
+
+async def test_contact_page_lists_locations(api: AsyncClient) -> None:
+    await make_location(
+        api, name={"sq": "Aeroporti Rinas"}, google_maps_url="https://maps.example/x"
+    )
+    html = (await api.get("/kontakt")).text
+    assert "<h1>Na kontaktoni</h1>" in html
+    assert "Aeroporti Rinas" in html and 'href="https://maps.example/x"' in html
+
+
+async def test_home_page_has_business_structured_data(api: AsyncClient) -> None:
+    import json
+
+    html = (await api.get("/")).text
+    raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+    assert raw is not None
+    data = json.loads(raw.group(1))
+    assert data["@type"] == "AutoRental" and data["url"] == "http://test/"

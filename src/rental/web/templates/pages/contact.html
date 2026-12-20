@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Kontakt") }} · {{ company_name }}{% endblock %}
+{% block description %}{{ _("Na kontaktoni për rezervime, pyetje ose marrje në një vend tjetër.") }}{% endblock %}
+{% block content %}
+{% set hours = opening_hours.get(current_lang()) %}
+<section class="page-hero">
+  <h1>{{ _("Na kontaktoni") }}</h1>
+  <p class="lead">{{ _("Na kontaktoni për rezervime, pyetje ose marrje në një vend tjetër.") }}</p>
+</section>
+
+<div class="contact-grid">
+  {% if contact.phone %}
+  <a class="contact-card card" href="{{ contact.phone_href }}">
+    <span class="contact-icon">{{ icon("phone") }}</span>
+    <span class="card-eyebrow">{{ _("Telefon") }}</span>
+    <strong>{{ contact.phone }}</strong>
+  </a>
+  {% endif %}
+  {% if contact.whatsapp %}
+  <a class="contact-card card" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">
+    <span class="contact-icon contact-icon-whatsapp">{{ icon("whatsapp") }}</span>
+    <span class="card-eyebrow">WhatsApp</span>
+    <strong>{{ _("Na shkruani") }}</strong>
+  </a>
+  {% endif %}
+  {% if contact.email %}
+  <a class="contact-card card" href="mailto:{{ contact.email }}">
+    <span class="contact-icon">{{ icon("mail") }}</span>
+    <span class="card-eyebrow">{{ _("Email") }}</span>
+    <strong>{{ contact.email }}</strong>
+  </a>
+  {% endif %}
+  {% if hours %}
+  <div class="contact-card card">
+    <span class="contact-icon">{{ icon("clock") }}</span>
+    <span class="card-eyebrow">{{ _("Orari") }}</span>
+    <strong>{{ hours }}</strong>
+  </div>
+  {% endif %}
+</div>
+
+{% if locations or contact.address %}
+<section class="home-section">
+  <div class="section-head">
+    <h2>{{ _("Ku na gjeni") }}</h2>
+    <p>{{ _("Merrni dhe ktheni autoveturën ku ju përshtatet.") }}</p>
+  </div>
+  <div class="center-grid">
+    {% for loc in locations %}
+    <div class="location-card card">
+      <span class="location-icon">{{ icon("plane" if loc.kind.value == "airport" else "pin") }}</span>
+      <span class="card-eyebrow">{{ loc.kind | label }}</span>
+      <strong>{{ loc.name | tr }}</strong>
+      <span class="muted">{{ loc.city }}{% if loc.address %} · {{ loc.address }}{% endif %}</span>
+      {% if loc.phone %}<a href="tel:{{ loc.phone | replace(' ', '') }}">{{ loc.phone }}</a>{% endif %}
+      {% if loc.google_maps_url %}<a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener">{{ _("Hape në hartë →") }}</a>{% endif %}
+    </div>
+    {% else %}
+    <div class="location-card card">
+      <span class="location-icon">{{ icon("pin") }}</span>
+      <strong>{{ contact.address }}</strong>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if social_links %}
+<aside class="page-cta card">
+  <div>
+    <h2>{{ _("Na ndiqni") }}</h2>
+    <p class="muted">{{ _("Ofertat dhe autoveturat e reja, të parat në rrjetet tona.") }}</p>
+  </div>
+  <ul class="social-links social-links-lg">
+    {% for s in social_links %}<li><a href="{{ s.url }}" target="_blank" rel="noopener" aria-label="{{ s.name }}">{{ icon(s.key) }}</a></li>{% endfor %}
+  </ul>
+</aside>
+{% endif %}
+{% endblock %}

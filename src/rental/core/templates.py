@@ -139,6 +139,44 @@ def create_templates(
     )
     env.globals["touch_icon_url"] = brand_file("apple-touch-icon.png")
     env.globals["og_image_url"] = brand_file("og-image.png")
+    # Logoja e bardhë për fundin e errët të faqes; pa të, emri i kompanisë si tekst.
+    env.globals["logo_white_url"] = brand_file("logo-white.svg")
+    env.globals["social_links"] = [
+        {"key": key, "name": name, "url": url}
+        for key, name, url in (
+            ("facebook", "Facebook", settings.social_facebook),
+            ("instagram", "Instagram", settings.social_instagram),
+            ("tiktok", "TikTok", settings.social_tiktok),
+            ("youtube", "YouTube", settings.social_youtube),
+        )
+        if url
+    ]
+    # Orari sipas gjuhës: anglishtja ka fushën e vet, gjuhët e tjera marrin atë kryesor.
+    env.globals["opening_hours"] = {
+        lang: (settings.opening_hours_en if lang == "en" else None) or settings.opening_hours
+        for lang in settings.site_languages
+    }
+    env.globals["legal_name"] = settings.legal_name
+
+    def faq_entity(item: tuple[str, str]) -> dict[str, Any]:
+        """(pyetja, përgjigjja) -> Question i schema.org, me përgjigjen si tekst i thjeshtë."""
+        question, answer = item
+        # Përgjigjet vijnë nga `{% set %}...{% endset %}` (Markup, me lidhje HTML).
+        plain = answer.striptags() if isinstance(answer, Markup) else str(answer)
+        text = " ".join(plain.split())
+        return {
+            "@type": "Question",
+            "name": question,
+            "acceptedAnswer": {"@type": "Answer", "text": text},
+        }
+
+    env.filters["faq_entity"] = faq_entity
+    # Rregullat e qerasë që përmenden te pyetjet e shpeshta dhe kushtet (nga konfigurimi).
+    env.globals["rental_rules"] = {
+        "pending_expiry_hours": settings.pending_expiry_hours,
+        "max_rental_days": settings.max_rental_days,
+        "max_advance_days": settings.max_booking_advance_days,
+    }
     env.globals["cover_url"] = next(
         (
             f"/brand/cover.{ext}"

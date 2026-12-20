@@ -62,7 +62,9 @@ Lokalisht, për ta parë: `RENTAL_BRANDING_DIR=clients/mbare/branding` dhe vlera
 
 - [ ] Emri i lirë në QKB; NIPT-i te `RENTAL_LEGAL_NAME`.
 - [ ] Domeni dhe emailet (`info@`, `rezervime@`) me SPF/DKIM te ofruesi SMTP.
-- [ ] Telefoni dhe WhatsApp-i i vërtetë; adresa e zyrës/pikës në Rinas.
+- [ ] Telefoni dhe WhatsApp-i i vërtetë; adresa e zyrës/pikës në Rinas; orari.
+- [ ] Profilet në Facebook, Instagram dhe TikTok (`mbarerent`) të krijuara, ose lidhjet e sakta te `.env`.
+- [ ] Kushtet e qerasë (`/kushtet-e-qerase`) dhe pyetjet e shpeshta të kontrolluara me klientin.
 - [ ] Politika e privatësisë e kontrolluar nga një jurist; afati i ruajtjes i konfirmuar.
 - [ ] Foto të vërteta të autoveturave (të paktën 3 për secilën) dhe pikat e marrjes në panel.
 - [ ] Opsionale: `branding/static/cover.jpg` (foto e vërtetë për kopertinën, ~2400×1000).

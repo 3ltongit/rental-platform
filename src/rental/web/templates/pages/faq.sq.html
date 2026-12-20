@@ -1,0 +1,50 @@
+{#- Pyetjet e shpeshta (shqip). Përgjigjet ndjekin konfigurimin (zbritja, afati i konfirmimit).
+    Klienti i zëvendëson me branding/templates/pages/faq.sq.html. -#}
+{% set title = "Pyetje të shpeshta" %}
+{% set intro = "Gjithçka që duhet të dini para se të rezervoni një autoveturë." %}
+
+{% set documents %}Patentë e vlefshme dhe një dokument identifikimi (kartë identiteti ose
+pasaportë). Mosha minimale dhe vjetërsia e patentës varen nga autovetura: i shihni te faqja e
+saj, para se të rezervoni.{% endset %}
+
+{% set payment %}Jo. Rezervoni pa kartë dhe paguani kur merrni autoveturën. Në marrje mbahet
+edhe depozita, e cila ju kthehet kur autovetura kthehet në rregull.{% endset %}
+
+{% set price %}Çmimin ditor për numrin e ditëve, tarifën e pikës së marrjes (nëse ka) dhe
+shërbimet shtesë që zgjidhni. Totali shihet para se të rezervoni.{% if discount.active %}
+Për qera {{ discount.min_days }} ditë e lart zbritja {{ discount.percent }}% llogaritet
+automatikisht.{% endif %}{% endset %}
+
+{% set confirmation %}Pas rezervimit merrni një email me referencën. Stafi ynë e konfirmon
+rezervimin dhe ju njofton me email.{% if rental_rules.pending_expiry_hours %} Rezervimet që
+s'konfirmohen brenda {{ rental_rules.pending_expiry_hours }} orësh anulohen vetë dhe autovetura
+lirohet.{% endif %}{% endset %}
+
+{% set pickup %}Në pikat tona, përfshirë aeroportin: i zgjidhni te formulari i rezervimit.
+Për marrje në një vend tjetër <a href="{{ url('/kontakt') }}">na kontaktoni</a>.{% endset %}
+
+{% set changes %}Na kontaktoni me referencën e rezervimit{% if contact.phone %} në
+<a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}{% if contact.whatsapp %}
+ose në WhatsApp{% endif %}. Meqë pagesa bëhet në marrje, s'ka asgjë për të rimbursuar.{% endset %}
+
+{% set fuel %}Niveli i karburantit shënohet kur merrni autoveturën. Ktheheni me të njëjtin
+nivel; përndryshe karburanti që mungon faturohet sipas çmimit të rimbushjes së asaj
+autovetureje.{% endset %}
+
+{% set km %}Varet nga autovetura: kufiri ditor (nëse ka) dhe çmimi për çdo km shtesë shihen
+te faqja e saj, para rezervimit.{% endset %}
+
+{% set late %}Kemi një tolerancë prej 59 minutash. Pas saj, çdo ditë e nisur vonese faturohet
+me çmimin ditor të autoveturës. Nëse e dini që do të vonoheni, na njoftoni sa më shpejt.{% endset %}
+
+{% set faqs = [
+  ("Çfarë dokumentesh më duhen?", documents),
+  ("A duhet të paguaj online?", payment),
+  ("Çfarë përfshin çmimi?", price),
+  ("Si konfirmohet rezervimi?", confirmation),
+  ("Ku mund ta marr autoveturën?", pickup),
+  ("Si e ndryshoj ose e anuloj rezervimin?", changes),
+  ("Po karburanti?", fuel),
+  ("A ka kufi kilometrash?", km),
+  ("Çfarë ndodh nëse vonohem në kthim?", late),
+] %}

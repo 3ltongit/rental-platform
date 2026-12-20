@@ -1,0 +1,51 @@
+{#- Kushtet e qerasë (shqip). Shabllon i përgjithshëm që ndjek konfigurimin: kontrollojeni me
+    një jurist dhe, nëse duhet, zëvendësojeni me branding/templates/pages/terms.sq.html. -#}
+{% set title = "Kushtet e qerasë" %}
+{% set updated = "Përditësuar më 20 dhjetor 2026" %}
+{% set intro = "Këto kushte vlejnë për çdo rezervim te " ~ company_name ~ ". Para marrjes së autoveturës nënshkruhet edhe kontrata e qerasë." %}
+{% set body %}
+<h2>1. Rezervimi dhe konfirmimi</h2>
+<ul>
+  <li>Rezervimi online është kërkesë: bëhet i vlefshëm pasi stafi e konfirmon me email.</li>
+  {% if rental_rules.pending_expiry_hours %}<li>Rezervimet që s'konfirmohen brenda {{ rental_rules.pending_expiry_hours }} orësh anulohen vetë.</li>{% endif %}
+  <li>Online pranohen qera deri në {{ rental_rules.max_rental_days }} ditë dhe deri në {{ rental_rules.max_advance_days }} ditë përpara; për më shumë kontaktoni zyrën.</li>
+</ul>
+
+<h2>2. Shoferi dhe dokumentet</h2>
+<ul>
+  <li>Shoferi duhet të ketë patentë të vlefshme dhe dokument identifikimi.</li>
+  <li>Mosha minimale dhe vjetërsia e patentës caktohen për çdo autoveturë dhe shihen te faqja e saj; kontrollohen në rezervim dhe në marrje.</li>
+</ul>
+
+<h2>3. Çmimi dhe pagesa</h2>
+<ul>
+  <li>Çmimi përfshin qeranë ditore, tarifën e pikës së marrjes (nëse ka) dhe shërbimet shtesë të zgjedhura. Totali shihet para rezervimit dhe mbetet i njëjtë për datat e rezervuara.</li>
+  {% if discount.active %}<li>Për qera {{ discount.min_days }} ditë e lart zbatohet zbritja {{ discount.percent }}%.</li>{% endif %}
+  <li>Pagesa bëhet në marrjen e autoveturës. Faqja nuk mbledh të dhëna karte.</li>
+</ul>
+
+<h2>4. Depozita</h2>
+<p>Në marrje mbahet një depozitë sipas autoveturës (shihet te faqja e saj). Ajo kthehet pas
+kthimit, pasi zbriten tarifat e mundshme të mëposhtme.</p>
+
+<h2>5. Kthimi, karburanti dhe kilometrat</h2>
+<ul>
+  <li>Toleranca për kthimin është 59 minuta. Pas saj, çdo ditë e nisur vonese faturohet me çmimin ditor të autoveturës.</li>
+  <li>Autovetura kthehet me të njëjtin nivel karburanti si në marrje; karburanti që mungon faturohet sipas çmimit të rimbushjes së saj.</li>
+  <li>Kur autovetura ka kufi ditor kilometrash, kilometrat shtesë faturohen me çmimin e shënuar te faqja e saj.</li>
+</ul>
+
+<h2>6. Ndryshimi dhe anulimi</h2>
+<p>Ndryshimet e datave ose të autoveturës bëhen nga stafi, sipas disponueshmërisë; çmimi
+rillogaritet për datat e reja. Për anulim na njoftoni sa më shpejt: meqë pagesa bëhet në
+marrje, anulimi para marrjes s'ka kosto online.</p>
+
+<h2>7. Përgjegjësia gjatë qerasë</h2>
+<p>Gjatë qerasë shoferi përgjigjet për përdorimin e autoveturës sipas ligjit dhe kontratës,
+përfshirë gjobat e trafikut. Dëmtimet dhe aksidentet duhet të na njoftohen menjëherë.</p>
+
+<h2>8. Kontakti</h2>
+<p>Për çdo pyetje: <a href="{{ url('/kontakt') }}">faqja e kontaktit</a>{% if contact.phone %} ose
+<a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}. Të dhënat personale
+përpunohen sipas <a href="{{ url('/privatesia') }}">politikës së privatësisë</a>.</p>
+{% endset %}

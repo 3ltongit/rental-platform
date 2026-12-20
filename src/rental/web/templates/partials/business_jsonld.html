@@ -1,0 +1,17 @@
+{#- Të dhënat e biznesit për motorët e kërkimit (schema.org AutoRental): emri, logoja,
+    kontaktet dhe rrjetet sociale. Vetëm në faqen kryesore. -#}
+{% set site = request.base_url | string | trim('/') %}
+{% set data = {
+  "@context": "https://schema.org",
+  "@type": "AutoRental",
+  "name": company_name,
+  "url": site ~ url('/'),
+  "logo": site ~ brand_url('logo.svg'),
+} %}
+{% set share_image = og_image_url or cover_url %}
+{% if share_image %}{% set _ = data.update({"image": site ~ share_image}) %}{% endif %}
+{% if contact.phone %}{% set _ = data.update({"telephone": contact.phone}) %}{% endif %}
+{% if contact.email %}{% set _ = data.update({"email": contact.email}) %}{% endif %}
+{% if contact.address %}{% set _ = data.update({"address": {"@type": "PostalAddress", "streetAddress": contact.address}}) %}{% endif %}
+{% if social_links %}{% set _ = data.update({"sameAs": social_links | map(attribute="url") | list}) %}{% endif %}
+<script type="application/ld+json">{{ data | tojson }}</script>
