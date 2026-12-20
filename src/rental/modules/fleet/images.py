@@ -38,7 +38,7 @@ class CarImageService:
             raise NotFoundError("Autovetura nuk u gjet.")
         count = await self.repo.count(car_id)
         if count >= MAX_IMAGES_PER_CAR:
-            raise DomainError(f"Një makinë mund të ketë deri në {MAX_IMAGES_PER_CAR} foto.")
+            raise DomainError(f"Një autoveturë mund të ketë deri në {MAX_IMAGES_PER_CAR} foto.")
 
         folder = f"cars/{car_id}"
         saved: list[str] = []

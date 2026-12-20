@@ -2,11 +2,11 @@
 {% block title %}Flota{% endblock %}
 {% block content %}
 {% include "admin/_fleet_tabs.html" %}
-<div class="page-head"><h1>Makinat</h1><a class="button" href="/admin/flota/makina/e-re">+ Shto makinë</a></div>
+<div class="page-head"><h1>Autoveturat</h1><a class="button" href="/admin/flota/makina/e-re">+ Shto autoveturë</a></div>
 <div class="card panel">
   {% if cars %}
   <table class="table">
-    <thead><tr><th><span class="visually-hidden">Foto</span></th><th>Makina</th><th>Targa</th><th>Kategoria</th><th>Çmimi</th><th>Km</th><th>Kujdes</th></tr></thead>
+    <thead><tr><th><span class="visually-hidden">Foto</span></th><th>Autovetura</th><th>Targa</th><th>Kategoria</th><th>Çmimi</th><th>Km</th><th>Kujdes</th></tr></thead>
     <tbody>
     {% for car, alerts in cars %}
     <tr class="{{ 'inactive' if not car.is_active }}">
@@ -22,6 +22,6 @@
     {% endfor %}
     </tbody>
   </table>
-  {% else %}<p class="muted">Ende s'ka makina.</p>{% endif %}
+  {% else %}<p class="muted">Ende s'ka autovetura.</p>{% endif %}
 </div>
 {% endblock %}

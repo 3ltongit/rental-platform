@@ -212,7 +212,7 @@ async def new_car(
         return render_admin(request, "admin/fleet/need_category.html", {"tab": "cars"})
     return form_page(
         request,
-        title="Makinë e re",
+        title="Autoveturë e re",
         back_url="/admin/flota",
         fields=CAR_FIELDS,
         values=CAR_DEFAULTS,
@@ -239,7 +239,7 @@ async def create_car(
         success_url="/admin/flota?ruajtur=1",
         render_again=lambda values, errors, code: form_page(
             request,
-            title="Makinë e re",
+            title="Autoveturë e re",
             back_url="/admin/flota",
             fields=CAR_FIELDS,
             values=values,

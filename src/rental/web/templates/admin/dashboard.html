@@ -38,7 +38,7 @@
   <h2>{{ title }}</h2>
   {% if items %}
   <table class="table">
-    <thead><tr><th>Ref.</th><th>Klienti</th><th>Makina</th><th>{{ "Marrja" if show == "pickup" else "Kthimi" }}</th><th>Statusi</th><th>Përgjegjësi</th></tr></thead>
+    <thead><tr><th>Ref.</th><th>Klienti</th><th>Autovetura</th><th>{{ "Marrja" if show == "pickup" else "Kthimi" }}</th><th>Statusi</th><th>Përgjegjësi</th></tr></thead>
     <tbody>{{ booking_rows(items, show) }}</tbody>
   </table>
   {% else %}<p class="muted">{{ empty }}</p>{% endif %}
