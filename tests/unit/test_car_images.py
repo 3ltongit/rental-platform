@@ -140,6 +140,31 @@ async def test_failed_database_save_removes_file(tmp_path: Path) -> None:
     assert list((tmp_path / "cars" / "1").iterdir()) == []  # pa skedarë jetimë
 
 
+async def test_failed_thumbnail_save_removes_full_image(tmp_path: Path) -> None:
+    class ThumbFails(MediaStorage):
+        async def save(self, folder: str, data: bytes, extension: str) -> str:
+            if data == PROCESSED.thumb:
+                raise OSError("disku u mbush")
+            return await super().save(folder, data, extension)
+
+    service = CarImageService(FakeImageRepository(), ThumbFails(tmp_path))
+    with pytest.raises(OSError, match="disku"):
+        await service.add(1, PROCESSED, alt=None, sort_order=None)
+    assert list((tmp_path / "cars" / "1").iterdir()) == []  # edhe foto e plotë u fshi
+
+
+async def test_failed_write_leaves_no_partial_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken_replace(src: object, dst: object) -> None:
+        raise OSError("riemërtimi dështoi")
+
+    monkeypatch.setattr("rental.core.storage.os.replace", broken_replace)
+    with pytest.raises(OSError):
+        await MediaStorage(tmp_path).save("cars/1", JPEG, "jpg")
+    assert list((tmp_path / "cars" / "1").iterdir()) == []  # as skedari, as .tmp
+
+
 async def test_gallery_size_is_limited(tmp_path: Path) -> None:
     repo = FakeImageRepository()
     for i in range(MAX_IMAGES_PER_CAR):

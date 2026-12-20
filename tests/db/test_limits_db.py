@@ -138,3 +138,12 @@ async def test_rental_ending_in_future_does_not_block_later_dates(api: AsyncClie
         )
     )
     ok(await book(api, car_id, future(3), 1, email="tjeter@example.com"), 201)
+
+
+# ---------------------------------------------------------------- Readiness
+
+
+async def test_ready_checks_the_database(public: AsyncClient) -> None:
+    response = await public.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"

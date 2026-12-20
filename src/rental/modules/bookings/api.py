@@ -8,8 +8,7 @@ from rental.modules.bookings.deps import (
     BookingAdminServiceDep,
     BookingServiceDep,
     ExtraServiceDep,
-    check_booking_rate,
-    record_booking,
+    booking_rate_slot,
 )
 from rental.modules.bookings.models import BookingSource
 from rental.modules.bookings.schemas import (
@@ -41,15 +40,13 @@ async def create_booking(
     api_key: Annotated[str | None, Depends(api_key_header)],
 ) -> BookingRead:
     """Publike (aplikacioni). Me X-API-Key: pa kufizim dhe me `source` (telefon, zyrë)."""
-    staff = api_key is not None or data.source is not None
-    if staff:
-        require_admin(request, api_key)  # 401 kur çelësi mungon ose është i gabuar
-    else:
-        check_booking_rate(request)
     source = data.source or BookingSource.APP
-    booking = await service.create_booking(data, source=source, now=clock.utcnow())
-    if not staff:
-        record_booking(request)
+    if api_key is not None or data.source is not None:
+        require_admin(request, api_key)  # 401 kur çelësi mungon ose është i gabuar
+        booking = await service.create_booking(data, source=source, now=clock.utcnow())
+    else:
+        with booking_rate_slot(request):
+            booking = await service.create_booking(data, source=source, now=clock.utcnow())
     return BookingRead.model_validate(booking)
 
 

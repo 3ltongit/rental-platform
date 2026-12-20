@@ -29,7 +29,13 @@ lart; 0 = pa zbritje. Faqja e shfaq sipas këtyre vlerave. Rregulli ngrihet te �
 - Deri në `RENTAL_MAX_RENTAL_DAYS` (90) ditë qera dhe `RENTAL_MAX_BOOKING_ADVANCE_DAYS` (365)
   ditë përpara; më shumë bëhet me zyrën (API me çelës ose paneli).
 - Të shumtën `RENTAL_BOOKING_RATE_LIMIT` (10) rezervime të reja në orë nga e njëjta IP
-  (në memorie, për çdo proces). Numërohen vetëm rezervimet e krijuara.
+  (në memorie). Vendi zihet para krijimit dhe lirohet kur krijimi dështon, ndaj kërkesat
+  paralele s'e kalojnë kufirin dhe numërohen vetëm rezervimet e krijuara.
+
+**Një proces i vetëm.** Ky kufi dhe ai i hyrjeve në panel mbahen në memorien e procesit:
+image-i nis uvicorn me `--workers 1` dhe çdo klient ka një server. Mos e nis me më shumë
+procese ose replika pa kaluar te një kufizues i përbashkët (p.sh. Redis): përndryshe kufiri
+shumëzohet me numrin e proceseve. Pas çdo rinisjeje numëruesit nisin nga zero.
 - Dorëzimi, kthimi dhe ndërrimi s'regjistrohen dot në të ardhmen (tolerancë 5 min).
 - Një qera aktive që ka kaluar orën e kthimit e mban makinën të zënë derisa të regjistrohet
   kthimi: makina s'shfaqet e lirë dhe s'rezervohet.
@@ -55,6 +61,9 @@ Faqja publike është shqip (`/makinat`) dhe anglisht (`/en/makinat`); paneli mb
   dërgohet në sfond çdo 15 s; kur serveri SMTP s'përgjigjet provohet sërish (1 min ... 6 orë),
   pastaj shënohet "Dështoi". Paneli tregon statusin te çdo rezervim.
 - Zhvillim: `RENTAL_EMAIL_BACKEND=console` (default) i shkruan emailet në log pa i dërguar.
+  Me `RENTAL_ENVIRONMENT=prod` aplikacioni s'niset pa `smtp`, `RENTAL_SMTP_HOST` dhe
+  `RENTAL_EMAIL_FROM`, as kur `RENTAL_ADMIN_API_KEY`/`RENTAL_SECRET_KEY` janë më të shkurtër
+  se 32 shkronja ose kanë ende vlerën e `.env.example`.
 - Shabllonet: `web/templates/emails/` (përkthehen si faqja), `admin/emails/` (stafi, shqip).
 
 ## Paneli i adminit
@@ -121,6 +130,13 @@ uv run alembic upgrade head
 4. `docker compose up -d`
 5. Superuseri i parë: `docker compose exec app python -m rental.cli create-staff <email> "<emri>" --superuser`
 
+Kontrolli: `docker compose ps` tregon `app` si `unhealthy` kur `/health/ready` dështon
+(databaza s'përgjigjet). `/health` tregon vetëm që procesi punon.
+
+Proxy-t: aplikacioni beson `X-Forwarded-For` vetëm nga Caddy, që ka IP fikse në rrjetin e
+Compose (`172.29.53.10` te `172.29.53.0/24`). Nëse ky nënrrjet përplaset me diçka në server,
+vendos te `.env` `RENTAL_SUBNET` dhe `RENTAL_PROXY_IP` (brenda nënrrjetit).
+
 Përditësimi: bëj një kopje (`docker compose exec backup sh /backup.sh`), ndrysho
 `RENTAL_IMAGE` te versioni i ri, pastaj `docker compose pull && docker compose up -d`.
 
@@ -130,12 +146,19 @@ Shërbimi `backup` (te `docker-compose.yml`) bën çdo 24 orë, dhe në çdo nis
 databazës (`db-<data>.dump`, `pg_dump` format custom) dhe të fotove (`media-<data>.tar.gz`)
 te `backups/` pranë `docker-compose.yml`. Mbahen `BACKUP_KEEP_DAYS` ditë (14).
 
-- **Kontrolli:** `docker compose ps` tregon `backup` si `unhealthy` kur kopja e fundit
-  është më e vjetër se 26 orë; `docker compose logs backup` tregon çdo kopje ose gabim.
+- **Kopje e plotë:** databaza dhe fotot me të njëjtën datë. Të dyja kontrollohen
+  (`pg_restore --list`, `tar -t`) dhe vetëm atëherë shënohen te `backups/.last-complete`;
+  kur një hap dështon, gjysmë-kopja fshihet dhe provohet sërish pas një ore.
+- **Kontrolli:** `docker compose ps` tregon `backup` si `unhealthy` kur kopja e fundit e
+  plotë është më e vjetër se 26 orë; `docker compose logs backup` tregon çdo kopje ose gabim.
 - **Kopje tani** (p.sh. para një përditësimi): `docker compose exec backup sh /backup.sh`
-- **Jashtë serverit:** kopjet në të njëjtin disk s'mbrojnë nga humbja e serverit. Dërgoji
-  diku tjetër, p.sh. me `rclone sync backups/ remote:emri-klientit` nga cron-i i serverit,
-  ose me snapshot-et e ofruesit të hostimit.
+- **Jashtë serverit, të enkriptuara:** kopjet në të njëjtin disk s'mbrojnë nga humbja e
+  serverit. Ato përmbajnë të dhëna personale (shih më poshtë), ndaj dërgoji diku tjetër
+  vetëm të enkriptuara, p.sh. me një remote `rclone crypt`:
+  `rclone sync backups/ emri-klientit-crypt:` nga cron-i i serverit. Fjalëkalimi i
+  enkriptimit ruhet jashtë serverit (pa të kopjet s'rikthehen).
+- **Prova e rikthimit:** të paktën një herë në 3 muaj, rikthe kopjen e fundit në një
+  server/databazë prove me hapat më poshtë dhe hap panelin. Një kopje e paprovuar s'është kopje.
 
 Rikthimi (zëvendëson të dhënat aktuale; `KOPJA` = data në emrin e skedarit):
 
@@ -148,6 +171,19 @@ docker compose run --rm --no-deps -v "$PWD/backups:/backups" --entrypoint sh app
   -c "tar -xzf /backups/media-KOPJA.tar.gz -C /app/media"
 docker compose start app
 ```
+
+## Të dhënat personale
+
+Për çdo rezervim ruhen të dhënat e klientit dhe të shoferit: emri, emaili, telefoni,
+datëlindja, numri i patentës dhe shënimet. Për to:
+
+- **Aksesi:** vetëm stafi me llogari në panel dhe integrimet me `RENTAL_ADMIN_API_KEY`.
+  Mbyll llogaritë e punonjësve që largohen dhe mos e ndaj çelësin API.
+- **Kopjet:** mbahen `BACKUP_KEEP_DAYS` ditë në server; jashtë serverit vetëm të
+  enkriptuara (shih "Backup-et").
+- **Afati i ruajtjes:** çdo klient (kompania me qera) duhet të vendosë sa kohë i mban këto
+  të dhëna pas përfundimit të qerasë, sipas ligjit për mbrojtjen e të dhënave personale dhe
+  detyrimeve të veta kontabël.
 
 ## Faqja publike: SEO dhe cache
 

@@ -6,6 +6,7 @@ një klasë tjetër me të njëjtat metoda.
 """
 
 import asyncio
+import os
 import uuid
 from pathlib import Path
 
@@ -53,8 +54,7 @@ class MediaStorage:
         """Ruan skedarin dhe kthen path-in relativ (p.sh. "cars/7/3f2a....jpg")."""
         relative = f"{folder}/{uuid.uuid4().hex}.{extension}"
         target = self._resolve(relative)
-        await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
-        await asyncio.to_thread(target.write_bytes, data)
+        await asyncio.to_thread(_write_atomically, target, data)
         return relative
 
     async def delete(self, relative: str) -> None:
@@ -65,6 +65,19 @@ class MediaStorage:
         if not target.is_relative_to(self.root):  # mbrojtje shtesë
             raise ValueError(f"Path jashtë dosjes media: {relative}")
         return target
+
+
+def _write_atomically(target: Path, data: bytes) -> None:
+    """Shkruan te një skedar i përkohshëm dhe e riemërton: /media s'shërben kurrë një foto
+    të shkruar përgjysmë, dhe një shkrim i dështuar s'lë skedarin përfundimtar."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f".{target.name}.tmp")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, target)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def media_url(relative: str) -> str:

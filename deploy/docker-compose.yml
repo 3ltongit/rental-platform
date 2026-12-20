@@ -17,12 +17,26 @@ services:
     environment:
       RENTAL_BRANDING_DIR: /app/branding
       RENTAL_MEDIA_DIR: /app/media
+      # Header-at X-Forwarded-* besohen VETËM nga Caddy (IP fikse, shih `networks` poshtë):
+      # IP-ja e klientit përdoret për kufizimin e rezervimeve dhe të hyrjeve në panel.
+      FORWARDED_ALLOW_IPS: ${RENTAL_PROXY_IP:-172.29.53.10}
     volumes:
       - ./branding:/app/branding:ro
       - media:/app/media  # fotot e ngarkuara: ruhen edhe pas përditësimit të image-it
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      # /health/ready kontrollon edhe databazën ("unhealthy" te `docker compose ps`).
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2m # migrimet ekzekutohen para nisjes së serverit
     restart: unless-stopped
 
   db:
@@ -55,8 +69,9 @@ services:
       - ./backups:/backups
       - media:/media:ro
     healthcheck:
-      # "unhealthy" te `docker compose ps` kur kopja e fundit është më e vjetër se 26 orë.
-      test: ["CMD-SHELL", "find /backups -name 'db-*.dump' -mmin -1560 | grep -q ."]
+      # "unhealthy" te `docker compose ps` kur kopja e fundit e PLOTË (db + foto) është
+      # më e vjetër se 26 orë.
+      test: ["CMD", "sh", "/backup.sh", "--check"]
       interval: 1h
       start_period: 10m
     depends_on:
@@ -73,8 +88,20 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
+    networks:
+      default:
+        ipv4_address: ${RENTAL_PROXY_IP:-172.29.53.10}
     depends_on: [app]
     restart: unless-stopped
+
+# Rrjet me nënrrjet fiks, që Caddy të ketë IP të njohur (FORWARDED_ALLOW_IPS te app).
+# Nëse nënrrjeti përplaset me një rrjet tjetër në server, ndrysho RENTAL_SUBNET dhe
+# RENTAL_PROXY_IP te .env (IP-ja duhet të jetë brenda nënrrjetit).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${RENTAL_SUBNET:-172.29.53.0/24}
 
 volumes:
   pgdata:
