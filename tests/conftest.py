@@ -27,6 +27,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
+        _env_file=None,  # pa .env-in lokal: testet s'varen nga cilësimet e zhvilluesit
         admin_api_key="test-admin-key",  # type: ignore[arg-type]
         environment="test",
         media_dir=tmp_path / "media",
