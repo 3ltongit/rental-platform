@@ -568,3 +568,39 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
   .hero-search button { padding-block: .9rem; margin-top: .25rem; }
   .hero-note { margin-left: .25rem; }
 }
+
+/* ------------------------------------------------------------ Privatësia dhe cookies */
+
+/* `hidden` duhet të fitojë mbi display-t e butonave/etiketave më sipër. */
+[hidden] { display: none !important; }
+
+/* Buton që duket si lidhje (p.sh. "Preferencat e cookies" në fund të faqes). */
+button.link-button {
+  display: inline; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: inherit; font: inherit; font-weight: inherit; text-decoration: underline; cursor: pointer;
+}
+button.link-button:hover { background: none; color: var(--color-primary); transform: none; }
+.footer-bottom a { color: inherit; }
+
+.legal { max-width: 780px; margin: 0 auto; line-height: 1.65; }
+.legal h1 { margin-top: 0; }
+.legal h2 { font-size: 1.2rem; margin: 2rem 0 .5rem; scroll-margin-top: 5rem; }
+.legal ul { padding-left: 1.25rem; display: grid; gap: .4rem; }
+
+.consent {
+  position: fixed; z-index: 50; left: 50%; bottom: 1rem; transform: translateX(-50%);
+  width: min(640px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto;
+  background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / .18);
+}
+.consent-inner { padding: 1.25rem 1.4rem; display: grid; gap: .8rem; }
+.consent h2 { font-size: 1.1rem; margin: 0; }
+.consent h2:focus { outline: none; }
+.consent p { margin: 0; font-size: .95rem; }
+.consent-options { border: 0; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.consent-option { flex-direction: row; align-items: flex-start; gap: .6rem; font-weight: 400; }
+.consent-option input { width: auto; margin-top: .25rem; accent-color: var(--color-primary); }
+.consent-option small { display: block; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+@media (max-width: 600px) { .consent-actions button { flex: 1 1 100%; } }

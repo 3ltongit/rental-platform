@@ -1,0 +1,38 @@
+{#- Pëlqimi për cookies: vetëm kur klienti ka skriptet opsionale te
+    branding/templates/partials/consent_scripts.html (shih README, "Cookies"). Pa JavaScript
+    asgjë opsionale s'ngarkohet: skriptet janë type="text/plain" derisa të pranohen. -#}
+<section class="consent" id="consent" role="dialog" aria-labelledby="consent-title" aria-describedby="consent-text" hidden>
+  <form class="consent-inner">
+    <h2 id="consent-title" tabindex="-1">{{ _("Cookies dhe privatësia") }}</h2>
+    <p id="consent-text">
+      {{ _("Përdorim cookies opsionale vetëm me pëlqimin tuaj. Zgjedhjen mund ta ndryshoni në çdo kohë te “Preferencat e cookies”, në fund të faqes.") }}
+      <a href="{{ url('/privatesia') }}#cookies">{{ _("Politika e privatësisë") }}</a>
+    </p>
+    <fieldset class="consent-options" hidden>
+      <legend class="visually-hidden">{{ _("Kategoritë e cookies") }}</legend>
+      <label class="consent-option">
+        <input type="checkbox" checked disabled>
+        <span><strong>{{ _("Të domosdoshme") }}</strong> <small>{{ _("Ruajnë zgjedhjen tuaj për cookies. Gjithmonë aktive.") }}</small></span>
+      </label>
+      <label class="consent-option" data-category="functional">
+        <input type="checkbox" name="functional">
+        <span><strong>{{ _("Funksionale") }}</strong> <small>{{ _("Chat-i, hartat dhe shërbime të tjera të integruara.") }}</small></span>
+      </label>
+      <label class="consent-option" data-category="analytics">
+        <input type="checkbox" name="analytics">
+        <span><strong>{{ _("Analitike") }}</strong> <small>{{ _("Statistika anonime për të kuptuar si përdoret faqja.") }}</small></span>
+      </label>
+      <label class="consent-option" data-category="marketing">
+        <input type="checkbox" name="marketing">
+        <span><strong>{{ _("Marketing") }}</strong> <small>{{ _("Matja e reklamave dhe reklama të personalizuara.") }}</small></span>
+      </label>
+    </fieldset>
+    {# "Refuzo" dhe "Prano" kanë të njëjtën peshë: refuzimi s'duhet të jetë më i vështirë. #}
+    <div class="consent-actions">
+      <button type="button" class="button-ghost button-sm" data-consent-action="customize">{{ _("Zgjidh") }}</button>
+      <button type="submit" class="button-ghost button-sm" data-consent-action="save" hidden>{{ _("Ruaj zgjedhjen") }}</button>
+      <button type="button" class="button-sm" data-consent-action="reject">{{ _("Vetëm të domosdoshmet") }}</button>
+      <button type="button" class="button-sm" data-consent-action="accept">{{ _("Prano të gjitha") }}</button>
+    </div>
+  </form>
+</section>

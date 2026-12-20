@@ -144,6 +144,17 @@ def create_templates(
         "address": settings.contact_address,
     }
 
+    # Politika e privatësisë (privacy/policy.<gjuha>.html).
+    env.globals["privacy"] = {
+        "controller": settings.legal_name or settings.company_name,
+        "retention_days": settings.data_retention_days,
+    }
+    # Skriptet opsionale të klientit (analitika, chat...): vetëm kur ekziston ky shabllon
+    # te branding/templates/ shfaqen banner-i dhe lidhja "Preferencat e cookies".
+    env.globals["consent_enabled"] = (
+        settings.branding_dir / "templates" / "partials" / "consent_scripts.html"
+    ).is_file()
+
     # ------------------------------------------------ Gjuhët (shih core/i18n.py)
     default = settings.default_language
     if translators is None:

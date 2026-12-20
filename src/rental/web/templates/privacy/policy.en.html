@@ -1,0 +1,99 @@
+{#- General template. Have it reviewed by a lawyer before use and, if needed, replace it with
+    branding/templates/privacy/policy.en.html for this client. -#}
+{%- set days = privacy.retention_days -%}
+<h1>Privacy policy</h1>
+<p class="muted">Last updated: 20 December 2026</p>
+
+<p>This policy explains which personal data <strong>{{ privacy.controller }}</strong> (“we”)
+collects when you use this website and book a car, why we collect it, how long we keep it and
+what your rights are.</p>
+
+<h2>1. Who processes your data</h2>
+<p>The data controller is {{ privacy.controller }}{% if contact.address %}, {{ contact.address }}{% endif %}.
+{% if contact.email or contact.phone %}For any question or request about your data, write to us
+{% if contact.email %}at <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}
+{%- if contact.email and contact.phone %} or call us{% elif contact.phone %}call us{% endif %}
+{% if contact.phone %} on <a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}.{% endif %}</p>
+
+<h2>2. What data we collect</h2>
+<ul>
+  <li><strong>Contact:</strong> name, email address and phone number.</li>
+  <li><strong>Driver:</strong> date of birth, driving licence number and issue date, to check
+    the age and driving experience required for the rental.</li>
+  <li><strong>Booking:</strong> the car, dates, pick-up and drop-off locations, extras, flight
+    number and any notes you write to us (optional).</li>
+  <li><strong>During the rental:</strong> mileage, fuel level and charges at pick-up and return.</li>
+  <li><strong>Technical data:</strong> your IP address, used for the security of the website and
+    to limit automated (spam) bookings. It is not stored with your booking; the server’s
+    technical logs are deleted automatically after a short time.</li>
+</ul>
+<p>Please do not send us sensitive data (e.g. health data) in the notes: we do not need it.</p>
+
+<h2>3. Why we use it and on what basis</h2>
+<ul>
+  <li><strong>For your booking and rental contract</strong> (performance of a contract):
+    recording and confirming the booking, status emails, checking the licence, handing over and
+    returning the car.</li>
+  <li><strong>For legal obligations:</strong> accounting and tax, and requests from authorities
+    where the law requires it.</li>
+  <li><strong>For our legitimate interests:</strong> website security, preventing abuse and
+    defending our rights in case of a dispute.</li>
+</ul>
+<p>We do not sell your data and we do not send you advertising emails.</p>
+
+<h2>4. Who receives your data</h2>
+<p>Only our staff, with personal accounts, can see bookings. We use providers that process
+data on our behalf and on our instructions: the <strong>hosting provider</strong> of the
+website and the <strong>email provider</strong> that sends booking notifications. Payment is
+made when you pick up the car; the website does not collect card details. Data is disclosed to
+authorities only when the law requires it.</p>
+
+<h2>5. How long we keep it</h2>
+{% if days %}
+<p>Data that identifies you (name, contact details, driver details and notes) is deleted
+automatically
+<strong>{% if days % 365 == 0 %}{{ days // 365 }} year{{ "" if days == 365 else "s" }}{% else %}{{ days }} days{% endif %}</strong>
+after the rental ends or is cancelled. Only data without your name (dates, car, price) is
+kept, for accounting and statistics.</p>
+{% else %}
+<p>We keep data for as long as it is needed for the booking and as our legal obligations
+(e.g. accounting) require, then we delete or anonymise it.</p>
+{% endif %}
+<p>System backups are deleted automatically after a few weeks.</p>
+
+<h2>6. Security</h2>
+<p>The website uses an encrypted connection (HTTPS). Access to bookings requires a personal
+staff account with a strong password, and off-site backups are stored encrypted.</p>
+
+<h2 id="cookies">7. Cookies</h2>
+<p>Cookies are small files that a website stores in your browser.</p>
+<ul>
+  <li><strong>Strictly necessary:</strong>
+    {% if consent_enabled %}<code>cookie_consent</code> stores your cookie choice for 6 months.{% else %}the public website does not set any cookies.{% endif %}
+    The staff panel uses a session cookie for signed-in employees only.
+    These do not require consent.</li>
+  {% if consent_enabled %}
+  <li><strong>Optional</strong> (functional, analytics or marketing): loaded only after you accept
+    them; you can withdraw your consent at any time from
+    <button type="button" class="link-button" data-consent-open>Cookie preferences</button>.</li>
+  {% else %}
+  <li>We do not use analytics or marketing cookies.</li>
+  {% endif %}
+</ul>
+{% include "privacy/services.en.html" ignore missing %}
+
+<h2>8. Your rights</h2>
+<p>You have the right to request <strong>access</strong> to your data, its
+<strong>rectification</strong> or <strong>erasure</strong>, the <strong>restriction</strong> of
+processing, to <strong>object</strong> to processing based on legitimate interests and to receive
+your data in a machine-readable format (<strong>portability</strong>). Where processing is based on
+consent, you can withdraw it at any time. We may keep some data where the law requires it
+(e.g. accounting).</p>
+<p>We reply within 30 days. If you believe your rights have been infringed, you can lodge a
+complaint with the Albanian Information and Data Protection Commissioner
+(<a href="https://www.idp.al" target="_blank" rel="noopener">idp.al</a>) or, if you live in the
+EU, with the supervisory authority of your country.</p>
+
+<h2>9. Changes</h2>
+<p>If we change this policy, the date at the top is updated. We will announce significant
+changes on the website.</p>

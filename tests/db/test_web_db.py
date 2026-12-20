@@ -307,7 +307,7 @@ async def test_sitemap_lists_every_public_page_in_every_language(api: AsyncClien
     assert response.headers["content-type"].startswith("application/xml")
     xml = response.text
     site = "http://localhost:8000"
-    for path in ("", "/makinat", f"/makinat/{car_id}-toyota-yaris"):
+    for path in ("", "/makinat", "/privatesia", f"/makinat/{car_id}-toyota-yaris"):
         assert f"<loc>{site}{path or '/'}</loc>" in xml
         assert f"<loc>{site}/en{path}</loc>" in xml
     assert 'hreflang="en"' in xml

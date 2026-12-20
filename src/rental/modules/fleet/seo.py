@@ -38,7 +38,12 @@ async def sitemap(request: Request, fleet: FleetServiceDep) -> Response:
     settings = _settings(request)
     site = settings.site_url.rstrip("/")
     languages, default = settings.site_languages, settings.default_language
-    pages = ["/", "/makinat", *(f"/makinat/{car.slug}" for car in await fleet.list_cars())]
+    pages = [
+        "/",
+        "/makinat",
+        "/privatesia",
+        *(f"/makinat/{car.slug}" for car in await fleet.list_cars()),
+    ]
 
     entries = []
     for page in pages:

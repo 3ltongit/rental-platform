@@ -71,7 +71,11 @@
       </div>
       {% endif %}
     </div>
-    <p class="footer-bottom muted">© {{ now_year() }} {{ company_name }}</p>
+    <p class="footer-bottom muted">
+      © {{ now_year() }} {{ company_name }}
+      · <a href="{{ url('/privatesia') }}">{{ _("Politika e privatësisë") }}</a>
+      {% if consent_enabled %}· <button type="button" class="link-button" data-consent-open>{{ _("Preferencat e cookies") }}</button>{% endif %}
+    </p>
   </footer>
 
   {% if contact.whatsapp %}
@@ -79,6 +83,13 @@
   <aside class="whatsapp-aside" aria-label="WhatsApp">
     <a class="whatsapp-fab" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener" aria-label="{{ _('Na shkruani në WhatsApp') }}">{{ icon("whatsapp") }}</a>
   </aside>
+  {% endif %}
+
+  {% if consent_enabled %}
+  {% include "partials/consent.html" %}
+  {# Skriptet e klientit (analitika, chat...), të bllokuara derisa të pranohen. #}
+  {% include "partials/consent_scripts.html" %}
+  <script src="{{ static_url('js/consent.js') }}" defer></script>
   {% endif %}
 </body>
 </html>
