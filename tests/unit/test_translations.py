@@ -58,7 +58,7 @@ def _python_keys() -> set[str]:
             else:
                 keys.add(next(g for g in m.groups()[1:] if g))
     # Gabime nga flota që arrijnë te klienti (makina/pika që s'ekziston).
-    return keys | {"Makina nuk u gjet.", "Pika e marrjes/dorëzimit nuk u gjet."}
+    return keys | {"Autovetura nuk u gjet.", "Pika e marrjes/dorëzimit nuk u gjet."}
 
 
 def _label_keys() -> set[str]:

@@ -35,7 +35,7 @@ class CarImageService:
         sort_order: int | None,
     ) -> CarImage:
         if not await self.repo.car_exists(car_id):
-            raise NotFoundError("Makina nuk u gjet.")
+            raise NotFoundError("Autovetura nuk u gjet.")
         count = await self.repo.count(car_id)
         if count >= MAX_IMAGES_PER_CAR:
             raise DomainError(f"Një makinë mund të ketë deri në {MAX_IMAGES_PER_CAR} foto.")

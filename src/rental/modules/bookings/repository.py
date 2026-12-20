@@ -250,7 +250,7 @@ def _occupying(start: datetime, end: datetime) -> ColumnElement[bool]:
 def _raise_if_overlap(exc: IntegrityError) -> None:
     # Mbrojtja e fundit: kufizimi EXCLUDE kapi një rezervim të njëkohshëm.
     if "no_overlapping_bookings" in str(exc.orig):
-        raise ConflictError("Makina sapo u rezervua nga dikush tjetër.") from exc
+        raise ConflictError("Autovetura sapo u rezervua nga dikush tjetër.") from exc
 
 
 class ExtraRepository:

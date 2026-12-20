@@ -8,7 +8,7 @@
 <p class="muted">Përditësuar më 20 dhjetor 2026</p>
 
 <p>Kjo politikë shpjegon cilat të dhëna personale mbledh <strong>{{ privacy.controller }}</strong>
-(“ne”) kur përdorni këtë faqe dhe rezervoni një makinë, pse i mbledhim, sa kohë i ruajmë dhe
+(“ne”) kur përdorni këtë faqe dhe rezervoni një autoveturë, pse i mbledhim, sa kohë i ruajmë dhe
 cilat janë të drejtat tuaja.</p>
 
 <h2>1. Kush i përpunon të dhënat</h2>
@@ -23,7 +23,7 @@ cilat janë të drejtat tuaja.</p>
   <li><strong>Kontakti:</strong> emri, emaili dhe numri i telefonit.</li>
   <li><strong>Shoferi:</strong> datëlindja, numri dhe data e lëshimit të patentës, për të
     kontrolluar moshën dhe përvojën e kërkuar për qeranë.</li>
-  <li><strong>Rezervimi:</strong> makina, datat, pikat e marrjes dhe dorëzimit, shërbimet
+  <li><strong>Rezervimi:</strong> autovetura, datat, pikat e marrjes dhe dorëzimit, shërbimet
     shtesë, numri i fluturimit dhe shënimet që na shkruani (opsionale).</li>
   <li><strong>Gjatë qerasë:</strong> kilometrat, karburanti dhe tarifat në dorëzim dhe kthim.</li>
   <li><strong>Të dhëna teknike:</strong> adresa IP, që përdoret për sigurinë e faqes dhe për
@@ -36,7 +36,7 @@ cilat janë të drejtat tuaja.</p>
 <ul>
   <li><strong>Për rezervimin dhe kontratën e qerasë</strong> (përmbushja e kontratës):
     regjistrimi dhe konfirmimi i rezervimit, emailet për statusin e tij, kontrolli i patentës,
-    dorëzimi dhe kthimi i makinës.</li>
+    dorëzimi dhe kthimi i autoveturës.</li>
   <li><strong>Për detyrimet ligjore:</strong> kontabiliteti dhe tatimet, si dhe kërkesat e
     autoriteteve kur ligji na detyron.</li>
   <li><strong>Për interes të ligjshëm:</strong> siguria e faqes, parandalimi i abuzimeve dhe
@@ -48,7 +48,7 @@ cilat janë të drejtat tuaja.</p>
 <p>Vetëm stafi ynë me llogari personale i sheh rezervimet. Përdorim ofrues që përpunojnë të
 dhëna në emrin tonë dhe sipas udhëzimeve tona: <strong>ofruesin e serverit</strong> ku ndodhet
 faqja dhe <strong>ofruesin e emaileve</strong> që dërgon njoftimet e rezervimit. Pagesa bëhet
-në marrjen e makinës; faqja nuk mbledh të dhëna karte. Të dhënat u jepen autoriteteve vetëm
+në marrjen e autoveturës; faqja nuk mbledh të dhëna karte. Të dhënat u jepen autoriteteve vetëm
 kur ligji e kërkon.</p>
 
 <h2>5. Sa kohë i ruajmë</h2>
@@ -56,11 +56,11 @@ kur ligji e kërkon.</p>
 <p>Të dhënat që ju identifikojnë (emri, kontakti, të dhënat e shoferit dhe shënimet)
 fshihen automatikisht
 <strong>{{ period(days) }}</strong>
-pas përfundimit ose anulimit të qerasë. Mbeten vetëm të dhënat pa emër (datat, makina,
+pas përfundimit ose anulimit të qerasë. Mbeten vetëm të dhënat pa emër (datat, autovetura,
 çmimi) për kontabilitetin dhe statistikat.</p>
 {% if privacy.blacklist_days %}
 <p>Përjashtim: nëse kemi refuzuar shërbimin për një klient për shkak të një shkeljeje
-(p.sh. dëmtim i makinës ose mospagesë), ruajmë emrin, emailin dhe arsyen deri në
+(p.sh. dëmtim i autoveturës ose mospagesë), ruajmë emrin, emailin dhe arsyen deri në
 <strong>{{ period(privacy.blacklist_days) }}</strong> nga qeraja e fundit, për të mbrojtur
 interesin tonë të ligjshëm. Pas këtij afati edhe këto të dhëna fshihen.</p>
 {% endif %}

@@ -45,13 +45,13 @@ async def test_home_in_english_with_language_switch_and_hreflang(api: AsyncClien
     await _car(api)
     html = (await api.get("/en")).text
     assert '<html lang="en">' in html
-    assert "Find your car" in html and "Gjeni makinën tuaj" not in html
+    assert "Find your car" in html and "Gjeni autoveturën tuaj" not in html
     assert 'action="/en/makinat"' in html
     assert "Economy" in html and "Ekonomike" not in html  # emri i kategorisë nga databaza
     assert '<a href="/" hreflang="sq"' in html and 'href="/en" hreflang="en"' in html
     assert 'rel="alternate" hreflang="sq" href="http://test/"' in html
     albanian = (await api.get("/")).text
-    assert '<html lang="sq">' in albanian and "Gjeni makinën tuaj" in albanian
+    assert '<html lang="sq">' in albanian and "Gjeni autoveturën tuaj" in albanian
 
 
 async def test_list_in_english_keeps_filters_in_links(api: AsyncClient) -> None:

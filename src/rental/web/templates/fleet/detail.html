@@ -17,12 +17,12 @@
   <script src="{{ static_url('js/gallery.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-<a class="back-link" href="{{ url('/makinat') }}">← {{ _("Të gjitha makinat") }}</a>
+<a class="back-link" href="{{ url('/makinat') }}">← {{ _("Të gjitha autoveturat") }}</a>
 
 <div class="car-page">
   <div class="car-page-main">
     {# ---------------------------------------------------------------- Galeria #}
-    <section class="gallery card" data-gallery aria-label="{{ _('Fotot e makinës') }}">
+    <section class="gallery card" data-gallery aria-label="{{ _('Fotot e autoveturës') }}">
       {% if car.images %}
       {% set first = car.images[0] %}
       <a class="gallery-main" href="/media/{{ first.path }}" data-main>
@@ -41,7 +41,7 @@
       {# Një foto: lidhja e vetme për dialogun #}
       <span hidden data-full="/media/{{ first.path }}" data-alt="{{ first.alt | tr or name }}"></span>
       {% endif %}
-      <dialog class="lightbox" aria-label="{{ _('Fotot e makinës') }}">
+      <dialog class="lightbox" aria-label="{{ _('Fotot e autoveturës') }}">
         <img src="" alt="">
         {% if car.images | length > 1 %}
         <button type="button" class="lb-btn lb-prev" data-prev aria-label="{{ _('Foto e mëparshme') }}">‹</button>
@@ -111,7 +111,7 @@
     <form action="{{ url('/rezervo/' ~ car.id) }}" method="get">
       <label>{{ _("Marrja") }} <input type="datetime-local" name="nga" value="{{ period.nga }}" step="1800" required></label>
       <label>{{ _("Kthimi") }} <input type="datetime-local" name="deri" value="{{ period.deri }}" step="1800" required></label>
-      <button type="submit">{{ _("Rezervo këtë makinë") }}</button>
+      <button type="submit">{{ _("Rezervo këtë autoveturë") }}</button>
     </form>
     <p class="muted small">{{ _("Çmimi total, disponueshmëria dhe shtesat në hapin tjetër. Pagesa në marrje.") }}</p>
   </aside>
@@ -125,7 +125,7 @@
 
 {% if similar %}
 <section class="similar">
-  <h2>{{ _("Makina të tjera: {category}", category=car.category.name | tr) }}</h2>
+  <h2>{{ _("Autovetura të tjera: {category}", category=car.category.name | tr) }}</h2>
   <div class="car-grid">
     {% for car in similar %}{% include "partials/car_card.html" %}{% endfor %}
   </div>

@@ -219,8 +219,8 @@ async def test_home_page_shows_categories_cars_and_locations(api: AsyncClient) -
     page = await api.get("/")
     assert page.status_code == 200
     html = page.text
-    assert "Gjeni makinën tuaj" in html and 'action="/makinat"' in html
-    assert "2 makina" in html and "30.00 EUR" in html  # numri dhe çmimi më i ulët
+    assert "Gjeni autoveturën tuaj" in html and 'action="/makinat"' in html
+    assert "2 autovetura" in html and "30.00 EUR" in html  # numri dhe çmimi më i ulët
     assert 'href="/makinat?kategoria=suv"' in html
     assert "Marrje në aeroport" in html  # vetëm sepse ka pikë aeroporti
     assert "Aeroporti Rinas" in html
@@ -278,7 +278,7 @@ async def test_list_filters_and_sorting(api: AsyncClient) -> None:
     assert await get(transmisioni="automatic", karburanti="hybrid") == ["Toyota Yaris"]
     assert await get(vende="7") == ["Kia Sorento"]
     empty = await api.get("/makinat", params={"kategoria": "suv", "vende": "9"}, headers=HTMX)
-    assert "Asnjë makinë me këto filtra" in empty.text
+    assert "Asnjë autoveturë me këto filtra" in empty.text
 
 
 async def test_contact_details_appear_when_configured(app: FastAPI) -> None:
