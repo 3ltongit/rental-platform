@@ -206,6 +206,34 @@ docker compose exec app python -m rental.cli anonymize --dry-run
 docker compose exec app python -m rental.cli anonymize            # --days N për afat tjetër
 ```
 
+## Politika e privatësisë dhe cookies
+
+- **`/privatesia`** (dhe `/en/privatesia`), me lidhje në fund të çdo faqeje dhe te formulari i
+  rezervimit. Teksti (`web/templates/privacy/policy.<gjuha>.html`) plotësohet vetë nga `.env`:
+  `RENTAL_LEGAL_NAME`, kontaktet dhe `RENTAL_DATA_RETENTION_DAYS`. Është shabllon i
+  përgjithshëm: **kontrollojeni me një jurist** para se të hapet faqja e klientit. Për një tekst
+  tjetër: `branding/templates/privacy/policy.sq.html` (dhe `.en.html`). Shërbimet e jashtme
+  (p.sh. Google Analytics, me ofruesin dhe cookies) listohen te
+  `branding/templates/privacy/services.<gjuha>.html`, që shfaqet te seksioni "Cookies".
+- **Cookies:** faqja publike s'vendos asnjë cookie dhe s'ngarkon asgjë nga jashtë, ndaj
+  s'ka banner. Paneli ka vetëm cookie-n e sesionit (e domosdoshme).
+- **Skriptet opsionale të klientit** (analitika, chat, harta) shkruhen te
+  `branding/templates/partials/consent_scripts.html`, të bllokuara me kategorinë
+  (`functional`, `analytics` ose `marketing`):
+
+  ```html
+  <script type="text/plain" data-consent="analytics" src="https://..."></script>
+  <script type="text/plain" data-consent="analytics">/* kod inline */</script>
+  <template data-consent="functional"><iframe src="https://maps..."></iframe></template>
+  ```
+
+  Kur ky skedar ekziston, shfaqet banner-i i pëlqimit (vetëm me kategoritë që përdoren) dhe
+  lidhja "Preferencat e cookies" në fund të faqes. "Vetëm të domosdoshmet" dhe "Prano të
+  gjitha" kanë të njëjtën peshë. Skriptet ngarkohen vetëm pas pëlqimit; zgjedhja ruhet 6 muaj
+  te `cookie_consent`. Kur pëlqimi tërhiqet, fshihen cookies e shërbimeve dhe faqja
+  rifreskohet. Për ta pyetur sërish çdo vizitor (p.sh. pas shtimit të një shërbimi të ri),
+  rrit `VERSION` te `static/js/consent.js`.
+
 ## Faqja publike: SEO dhe cache
 
 - `/robots.txt` dhe `/sitemap.xml` (çdo faqe publike në çdo gjuhë, me `hreflang`) krijohen

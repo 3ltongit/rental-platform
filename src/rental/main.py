@@ -31,6 +31,7 @@ from rental.modules.bookings.retention import RETENTION_CHECK_INTERVAL, anonymiz
 from rental.modules.fleet import admin_web as fleet_admin_web
 from rental.modules.fleet import api as fleet_api
 from rental.modules.fleet import seo as fleet_seo
+from rental.modules.privacy import web as privacy_web
 from rental.modules.staff import web as staff_web
 from rental.modules.staff.auth import register_auth
 
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Faqet web (HTML + HTMX) dhe robots.txt/sitemap.xml.
     app.include_router(bookings_web.router)
     app.include_router(fleet_seo.router)
+    app.include_router(privacy_web.router)
 
     # Paneli i adminit (login me llogari stafi).
     app.include_router(staff_web.router)

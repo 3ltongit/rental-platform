@@ -1,0 +1,98 @@
+{#- Shabllon i përgjithshëm. Kontrollojeni me një jurist para përdorimit dhe, nëse duhet,
+    zëvendësojeni me branding/templates/privacy/policy.sq.html për këtë klient. -#}
+{%- set days = privacy.retention_days -%}
+<h1>Politika e privatësisë</h1>
+<p class="muted">Përditësuar më 20 dhjetor 2026</p>
+
+<p>Kjo politikë shpjegon cilat të dhëna personale mbledh <strong>{{ privacy.controller }}</strong>
+(“ne”) kur përdorni këtë faqe dhe rezervoni një makinë, pse i mbledhim, sa kohë i ruajmë dhe
+cilat janë të drejtat tuaja.</p>
+
+<h2>1. Kush i përpunon të dhënat</h2>
+<p>Kontrolluesi i të dhënave është {{ privacy.controller }}{% if contact.address %}, {{ contact.address }}{% endif %}.
+{% if contact.email or contact.phone %}Për çdo pyetje ose kërkesë për të dhënat tuaja na shkruani
+{% if contact.email %}në <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}
+{%- if contact.email and contact.phone %} ose na telefononi{% elif contact.phone %}na telefononi{% endif %}
+{% if contact.phone %} në <a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}.{% endif %}</p>
+
+<h2>2. Cilat të dhëna mbledhim</h2>
+<ul>
+  <li><strong>Kontakti:</strong> emri, emaili dhe numri i telefonit.</li>
+  <li><strong>Shoferi:</strong> datëlindja, numri dhe data e lëshimit të patentës, për të
+    kontrolluar moshën dhe përvojën e kërkuar për qeranë.</li>
+  <li><strong>Rezervimi:</strong> makina, datat, pikat e marrjes dhe dorëzimit, shërbimet
+    shtesë, numri i fluturimit dhe shënimet që na shkruani (opsionale).</li>
+  <li><strong>Gjatë qerasë:</strong> kilometrat, karburanti dhe tarifat në dorëzim dhe kthim.</li>
+  <li><strong>Të dhëna teknike:</strong> adresa IP, që përdoret për sigurinë e faqes dhe për
+    të kufizuar rezervimet automatike (spam). Ajo nuk ruhet bashkë me rezervimin; regjistrat
+    teknikë të serverit fshihen automatikisht pas një kohe të shkurtër.</li>
+</ul>
+<p>Mos na dërgoni të dhëna të ndjeshme (p.sh. shëndetësore) te shënimet: nuk na duhen.</p>
+
+<h2>3. Pse i përdorim dhe mbi çfarë baze</h2>
+<ul>
+  <li><strong>Për rezervimin dhe kontratën e qerasë</strong> (përmbushja e kontratës):
+    regjistrimi dhe konfirmimi i rezervimit, emailet për statusin e tij, kontrolli i patentës,
+    dorëzimi dhe kthimi i makinës.</li>
+  <li><strong>Për detyrimet ligjore:</strong> kontabiliteti dhe tatimet, si dhe kërkesat e
+    autoriteteve kur ligji na detyron.</li>
+  <li><strong>Për interes të ligjshëm:</strong> siguria e faqes, parandalimi i abuzimeve dhe
+    mbrojtja e të drejtave tona në rast mosmarrëveshjeje.</li>
+</ul>
+<p>Nuk i shesim të dhënat tuaja dhe nuk ju dërgojmë reklama me email.</p>
+
+<h2>4. Kush i merr të dhënat</h2>
+<p>Vetëm stafi ynë me llogari personale i sheh rezervimet. Përdorim ofrues që përpunojnë të
+dhëna në emrin tonë dhe sipas udhëzimeve tona: <strong>ofruesin e serverit</strong> ku ndodhet
+faqja dhe <strong>ofruesin e emaileve</strong> që dërgon njoftimet e rezervimit. Pagesa bëhet
+në marrjen e makinës; faqja nuk mbledh të dhëna karte. Të dhënat u jepen autoriteteve vetëm
+kur ligji e kërkon.</p>
+
+<h2>5. Sa kohë i ruajmë</h2>
+{% if days %}
+<p>Të dhënat që ju identifikojnë (emri, kontakti, të dhënat e shoferit dhe shënimet)
+fshihen automatikisht
+<strong>{% if days % 365 == 0 %}{{ days // 365 }} {{ "vit" if days == 365 else "vjet" }}{% else %}{{ days }} ditë{% endif %}</strong>
+pas përfundimit ose anulimit të qerasë. Mbeten vetëm të dhënat pa emër (datat, makina,
+çmimi) për kontabilitetin dhe statistikat.</p>
+{% else %}
+<p>I ruajmë të dhënat për aq kohë sa nevojiten për rezervimin dhe sa kërkojnë detyrimet tona
+ligjore (p.sh. kontabiliteti), pastaj i fshijmë ose i anonimizojmë.</p>
+{% endif %}
+<p>Kopjet rezervë (backup) të sistemit fshihen automatikisht pas disa javësh.</p>
+
+<h2>6. Siguria</h2>
+<p>Faqja përdor lidhje të enkriptuar (HTTPS). Aksesi në rezervime kërkon llogari personale të
+stafit me fjalëkalim të fortë, dhe kopjet rezervë jashtë serverit ruhen të enkriptuara.</p>
+
+<h2 id="cookies">7. Cookies</h2>
+<p>Cookies janë skedarë të vegjël që faqja ruan në shfletuesin tuaj.</p>
+<ul>
+  <li><strong>Të domosdoshme:</strong>
+    {% if consent_enabled %}<code>cookie_consent</code> ruan zgjedhjen tuaj për cookies për 6 muaj.{% else %}faqja publike nuk vendos cookies.{% endif %}
+    Paneli i stafit përdor një cookie sesioni vetëm për punonjësit e identifikuar.
+    Këto nuk kërkojnë pëlqim.</li>
+  {% if consent_enabled %}
+  <li><strong>Opsionale</strong> (funksionale, analitike ose marketingu): ngarkohen vetëm pasi
+    t’i pranoni dhe mund ta tërhiqni pëlqimin në çdo kohë nga
+    <button type="button" class="link-button" data-consent-open>Preferencat e cookies</button>.</li>
+  {% else %}
+  <li>Nuk përdorim cookies analitike apo marketingu.</li>
+  {% endif %}
+</ul>
+{% include "privacy/services.sq.html" ignore missing %}
+
+<h2>8. Të drejtat tuaja</h2>
+<p>Keni të drejtë të kërkoni <strong>aksesin</strong> në të dhënat tuaja, <strong>korrigjimin</strong>
+ose <strong>fshirjen</strong> e tyre, <strong>kufizimin</strong> e përpunimit, të
+<strong>kundërshtoni</strong> përpunimin mbi bazë interesi të ligjshëm dhe t’i merrni të dhënat në
+një format të lexueshëm (<strong>transferueshmëria</strong>). Ku përpunimi bazohet në pëlqim, mund ta
+tërhiqni atë në çdo kohë. Disa të dhëna mund t’i mbajmë kur ligji na detyron (p.sh. kontabiliteti).</p>
+<p>Përgjigjemi brenda 30 ditëve. Nëse mendoni se të drejtat tuaja janë shkelur, mund të ankoheni
+te Komisioneri për të Drejtën e Informimit dhe Mbrojtjen e të Dhënave Personale
+(<a href="https://www.idp.al" target="_blank" rel="noopener">idp.al</a>) ose, nëse jetoni në BE,
+tek autoriteti mbikëqyrës i vendit tuaj.</p>
+
+<h2>9. Ndryshimet</h2>
+<p>Nëse e ndryshojmë këtë politikë, data në krye përditësohet. Për ndryshime të rëndësishme
+ju njoftojmë në faqe.</p>

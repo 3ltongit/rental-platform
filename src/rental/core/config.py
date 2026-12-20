@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     contact_whatsapp: str | None = None  # numër ndërkombëtar, p.sh. "355691234567"
     contact_email: str | None = None
     contact_address: str | None = None
+    # Emri ligjor i kompanisë (kontrolluesi i të dhënave te politika e privatësisë), p.sh.
+    # "Auto Alba shpk, NIPT L12345678A". Bosh = emri i kompanisë.
+    legal_name: str | None = None
     tagline: str = "Makina me qera, pa surpriza në çmim."
 
     # Fotot e ngarkuara (shërbehen te /media). Në Docker: volum i përhershëm.
