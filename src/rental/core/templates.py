@@ -124,8 +124,21 @@ def create_templates(
     env.globals["default_language"] = settings.default_language
     env.globals["tagline"] = settings.tagline
     env.globals["brand_color"] = settings.brand_color
+
     # Kopertina e faqes kryesore: foto e klientit nëse e ka (branding/static/cover.*),
     # përndryshe ilustrimi i vizatuar me ngjyrat e tij.
+    # Ikonat dhe imazhi për rrjetet sociale: të klientit kur i ka te branding/static/,
+    # përndryshe ikona e përgjithshme (dhe pa og:image kur s'ka as kopertinë).
+    def brand_file(name: str) -> str | None:
+        if not (brand_root / name).is_file():
+            return None
+        return versions.url("/brand", brand_root, name)
+
+    env.globals["favicon_url"] = brand_file("favicon.svg") or versions.url(
+        "/static", static_root, "img/favicon.svg"
+    )
+    env.globals["touch_icon_url"] = brand_file("apple-touch-icon.png")
+    env.globals["og_image_url"] = brand_file("og-image.png")
     env.globals["cover_url"] = next(
         (
             f"/brand/cover.{ext}"

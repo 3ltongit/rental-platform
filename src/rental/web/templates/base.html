@@ -6,7 +6,8 @@
   <title>{% block title %}{{ company_name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ company_name }}: {{ _(tagline) }}{% endblock %}">
   <meta name="theme-color" content="{{ brand_color }}">
-  <link rel="icon" href="{{ static_url('img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ favicon_url }}" type="image/svg+xml">
+  {% if touch_icon_url %}<link rel="apple-touch-icon" href="{{ touch_icon_url }}">{% endif %}
   {# Ndarja në rrjete sociale; faqet e veçanta (p.sh. makina) e mbishkruajnë bllokun. #}
   {% block og %}
   <meta property="og:type" content="website">
@@ -14,7 +15,9 @@
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.description() }}">
   <meta property="og:url" content="{{ request.url }}">
-  {% if cover_url %}<meta property="og:image" content="{{ request.base_url | string | trim('/') }}{{ cover_url }}">{% endif %}
+  {# Imazhi kur ndahet lidhja: og-image.png e klientit (1200×630), përndryshe kopertina. #}
+  {% set share_image = og_image_url or cover_url %}
+  {% if share_image %}<meta property="og:image" content="{{ request.base_url | string | trim('/') }}{{ share_image }}">{% endif %}
   <meta name="twitter:card" content="summary_large_image">
   {% endblock %}
   {# E njëjta faqe në gjuhët e tjera (për motorët e kërkimit) #}
