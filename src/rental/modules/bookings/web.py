@@ -28,7 +28,9 @@ from rental.core.templates import is_htmx
 from rental.modules.bookings.deps import (
     BookingServiceDep,
     ExtraServiceDep,
+    booking_challenge,
     booking_rate_slot,
+    check_booking_proof,
 )
 from rental.modules.bookings.models import BookingSource, Extra
 from rental.modules.bookings.pricing import calculate_price
@@ -53,6 +55,7 @@ _FIELD_NAMES = {
     ("notes",): "notes",
 }
 HONEYPOT = "website"  # fushë e fshehur: e plotësojnë vetëm botët
+POW_FIELD = "pow"  # zgjidhja e sfidës (static/js/pow.js), shih core/pow.py
 
 
 @dataclass
@@ -297,6 +300,7 @@ async def car_page(
 
 
 async def _form_context(
+    request: Request,
     car: Car,
     state: FormState,
     extras: ExtraServiceDep,
@@ -308,6 +312,8 @@ async def _form_context(
         "extras": await extras.list_active(),
         "locations": await locations.list_active(),
         "honeypot": HONEYPOT,
+        # Çdo formular merr sfidë të re: edhe kur rishfaqet me gabime (zgjidhja vlen një herë).
+        "pow_challenge": booking_challenge(request),
     }
 
 
@@ -325,7 +331,7 @@ async def booking_page(
     if not nga or not deri:
         nga, deri = _default_period(_tz(request), clock.utcnow())
     state = FormState(values={"nga": nga, "deri": deri})
-    context = await _form_context(car, state, extras, locations)
+    context = await _form_context(request, car, state, extras, locations)
     return _templates(request).TemplateResponse(request, "booking/page.html", context)
 
 
@@ -384,12 +390,18 @@ async def booking_submit(
     templates = _templates(request)
 
     async def form_again(state: FormState, code: int) -> HTMLResponse:
-        context = await _form_context(car, state, extras, locations)
+        context = await _form_context(request, car, state, extras, locations)
         return templates.TemplateResponse(request, "booking/_form.html", context, status_code=code)
 
     if values.get(HONEYPOT):
         return await form_again(
             FormState(values, message="Kërkesa u refuzua."), status.HTTP_400_BAD_REQUEST
+        )
+    try:
+        check_booking_proof(request, values.get(POW_FIELD))
+    except DomainError as exc:
+        return await form_again(
+            FormState(values, message=translate_error(request, exc)), exc.status_code
         )
 
     now = clock.utcnow()
@@ -431,7 +443,9 @@ async def booking_submit(
 
     try:
         with booking_rate_slot(request):
-            booking = await service.create_booking(data, source=BookingSource.WEB, now=now)
+            booking = await service.create_booking(
+                data, source=BookingSource.WEB, now=now, public=True
+            )
     except DomainError as exc:
         return await form_again(
             FormState(values, message=translate_error(request, exc)), exc.status_code

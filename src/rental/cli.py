@@ -43,16 +43,18 @@ async def _anonymize(args: argparse.Namespace) -> None:
     engine = create_engine(settings.database_url)
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=days)
+    blacklist_days = settings.blacklist_retention_days
+    blacklist_cutoff = now - timedelta(days=blacklist_days) if blacklist_days else None
     try:
         async with create_sessionmaker(engine)() as session, session.begin():
             if args.dry_run:
-                due = await retention.count_due(session, cutoff)
+                due = await retention.count_due(session, cutoff, blacklist_cutoff)
                 print(
                     f"Para {cutoff:%Y-%m-%d} ({days} ditë): {due.bookings} rezervime dhe "
                     f"të paktën {due.customers} klientë do të anonimizoheshin."
                 )
             else:
-                done = await retention.anonymize_before(session, cutoff, now)
+                done = await retention.anonymize_before(session, cutoff, now, blacklist_cutoff)
                 print(f"U anonimizuan {done.bookings} rezervime dhe {done.customers} klientë.")
     finally:
         await engine.dispose()

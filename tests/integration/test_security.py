@@ -157,3 +157,24 @@ async def test_corrupted_image_upload_is_rejected(client: AsyncClient) -> None:
     response = await client.post("/api/v1/cars/1/images", files=files, headers=ADMIN)
     assert response.status_code == 400
     assert "dëmtuar" in response.json()["detail"]
+
+
+async def test_api_docs_are_hidden_in_production(settings: Settings) -> None:
+    from httpx import ASGITransport
+
+    prod = settings.model_copy(
+        update={
+            "environment": "prod",
+            "email_backend": "smtp",
+            "smtp_host": "smtp.example.com",
+            "email_from": "Rent <r@example.com>",
+        }
+    )
+    app = create_app(prod)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        assert (await c.get("/api/docs")).status_code == 404
+        assert (await c.get("/api/openapi.json")).status_code == 404
+
+
+async def test_api_docs_are_served_in_development(client: AsyncClient) -> None:
+    assert (await client.get("/api/docs")).status_code == 200

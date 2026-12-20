@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
@@ -46,9 +47,17 @@ async def test_outbox_stats(api: AsyncClient, engine: AsyncEngine) -> None:
     assert 3500 < stats.overdue_seconds < 3700
 
 
+TOKEN = "m" * 40
+
+
+@pytest.fixture(autouse=True)
+def metrics_token(app: FastAPI) -> None:
+    app.state.settings = app.state.settings.model_copy(update={"metrics_token": SecretStr(TOKEN)})
+
+
 async def test_prometheus_endpoint(api: AsyncClient, engine: AsyncEngine) -> None:
     await _bookings_with_emails(api, engine)
-    response = await api.get("/metrics")
+    response = await api.get("/metrics", headers={"Authorization": f"Bearer {TOKEN}"})
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/plain; version=0.0.4")
     body = response.text
@@ -58,12 +67,12 @@ async def test_prometheus_endpoint(api: AsyncClient, engine: AsyncEngine) -> Non
     assert 'route="/api/v1/bookings"' in body  # kërkesat e mësipërme u matën
 
 
-async def test_prometheus_accepts_bearer_token(app: FastAPI) -> None:
+async def test_prometheus_needs_the_metrics_token_not_the_admin_key(app: FastAPI) -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        response = await c.get(
-            "/metrics", headers={"Authorization": f"Bearer {ADMIN['X-API-Key']}"}
-        )
+        response = await c.get("/metrics", headers={"Authorization": f"Bearer {TOKEN}"})
+        admin = await c.get("/metrics", headers=ADMIN)
     assert response.status_code == 200
+    assert admin.status_code == 401
 
 
 async def test_system_page_for_superuser_only(

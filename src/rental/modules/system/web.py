@@ -1,4 +1,4 @@
-"""Gjendja e sistemit: /metrics (Prometheus, me çelës API) dhe /admin/sistemi (superuseri).
+"""Gjendja e sistemit: /metrics (Prometheus, me RENTAL_METRICS_TOKEN) dhe /admin/sistemi.
 
 Burimet: core/metrics.py (koha e përgjigjes, detyrat në sfond, në memorie) dhe kutia dalëse
 e emaileve (databaza, bookings/emails.py).
@@ -37,13 +37,15 @@ def _metrics(request: Request) -> Metrics:
 
 
 def _authorized(request: Request) -> bool:
-    """X-API-Key ose `Authorization: Bearer <çelësi>` (Prometheus: `authorization`)."""
-    expected = request.app.state.settings.admin_api_key.get_secret_value()
-    sent = request.headers.get("X-API-Key")
+    """`Authorization: Bearer <RENTAL_METRICS_TOKEN>` (Prometheus: `authorization`).
+
+    Jo çelësi i adminit: ai lejon edhe ndryshimin e rezervimeve dhe të flotës.
+    """
+    token = request.app.state.settings.metrics_token
     auth = request.headers.get("Authorization", "")
-    if sent is None and auth.lower().startswith("bearer "):
-        sent = auth[7:].strip()
-    return sent is not None and secrets.compare_digest(sent, expected)
+    if token is None or not auth.lower().startswith("bearer "):
+        return False
+    return secrets.compare_digest(auth[7:].strip(), token.get_secret_value())
 
 
 def _outbox_lines(stats: OutboxStats) -> list[str]:
@@ -72,7 +74,7 @@ def _outbox_lines(stats: OutboxStats) -> list[str]:
 @router.get("/metrics", response_class=PlainTextResponse)
 async def prometheus(request: Request, session: SessionDep) -> PlainTextResponse:
     if not _authorized(request):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Çelës API i pavlefshëm.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token i pavlefshëm.")
     stats = await outbox_stats(session, datetime.now(UTC))
     lines = [*prometheus_lines(_metrics(request), request.app.version), *_outbox_lines(stats)]
     return PlainTextResponse(

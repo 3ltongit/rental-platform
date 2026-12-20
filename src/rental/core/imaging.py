@@ -10,7 +10,6 @@ Pillow punon me CPU, prandaj `process_image_async` e ekzekuton në një thread m
 
 import asyncio
 import io
-import warnings
 from dataclasses import dataclass
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -36,16 +35,16 @@ class ProcessedImage:
 
 
 def process_image(data: bytes) -> ProcessedImage:
+    # Kufiri kontrollohet nga koka e skedarit, PARA se të zbërthehen pikselët (`load`).
+    # Pa `warnings.catch_warnings`: filtri i paralajmërimeve është global për procesin dhe
+    # kjo funksion ekzekutohet në disa thread-e njëherësh (process_image_async).
     try:
-        with warnings.catch_warnings():
-            # Pillow paralajmëron për foto shumë të mëdha; ne e trajtojmë si gabim.
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS) as source:
-                if source.width * source.height > MAX_PIXELS:
-                    raise DomainError("Foto ka rezolucion shumë të madh.")
-                source.load()
-                image = ImageOps.exif_transpose(source)  # rrotullimi i saktë
-    except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        with Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS) as source:
+            if source.width * source.height > MAX_PIXELS:
+                raise DomainError("Foto ka rezolucion shumë të madh.")
+            source.load()
+            image = ImageOps.exif_transpose(source)  # rrotullimi i saktë
+    except (UnidentifiedImageError, Image.DecompressionBombError):
         raise DomainError("Foto është e dëmtuar ose nuk lexohet.") from None
     except OSError:  # skedar i cunguar etj.
         raise DomainError("Foto është e dëmtuar ose nuk lexohet.") from None

@@ -54,20 +54,20 @@ async def login(
     keys = throttle_keys(request, email)
     context = {"next": safe_next(next), "email": email}
     ip = request.client.host if request.client else "?"
-    if throttle.is_blocked(keys):
+    tickets = throttle.attempt(keys)
+    if tickets is None:
         logger.warning("Hyrja u bllokua (shumë prova): %r nga %s", email, ip)
         context["error"] = "Shumë prova të gabuara. Provoni përsëri pas 15 minutash."
         return render_admin(request, "admin/login.html", context, status.HTTP_429_TOO_MANY_REQUESTS)
 
     staff = await service.authenticate(email, password, now=now_utc())
-    if staff is None:
-        throttle.fail(keys)
+    if staff is None:  # prova mbetet e numëruar (u zu te `attempt`)
         logger.warning("Hyrje e dështuar në panel: %r nga %s", email, ip)
         # I njëjti mesazh për email të panjohur dhe fjalëkalim të gabuar.
         context["error"] = "Email-i ose fjalëkalimi është i gabuar."
         return render_admin(request, "admin/login.html", context, status.HTTP_401_UNAUTHORIZED)
 
-    throttle.reset(keys)
+    throttle.succeeded(keys, tickets)
     logger.info("Hyrje në panel: %s nga %s", staff.email, ip)
     response = RedirectResponse(safe_next(next), status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(request, response, staff)
@@ -75,7 +75,10 @@ async def login(
 
 
 @router.post("/dalja")
-async def logout(staff: CurrentStaff) -> Response:
+async def logout(staff: CurrentStaff, service: StaffServiceDep) -> Response:
+    # Cookie-ja s'mjafton të fshihet: një kopje e vjedhur do të mbetej e vlefshme deri në
+    # 12 orë. Versioni i ri i sesionit e anulon (bashkë me sesionet në pajisjet e tjera).
+    await service.end_sessions(staff.id)
     response = RedirectResponse(LOGIN_URL, status_code=status.HTTP_303_SEE_OTHER)
     clear_session_cookie(response)
     return response

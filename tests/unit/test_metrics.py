@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 
 from rental.core.config import Settings
 from rental.core.metrics import UNMATCHED, Metrics, RouteStats, prometheus_lines
@@ -66,12 +67,32 @@ async def test_middleware_labels_requests_by_route_template(settings: Settings) 
     assert routes[("GET", "/static/{path}")].count == 1
 
 
-async def test_metrics_endpoint_requires_the_api_key(settings: Settings) -> None:
+async def test_metrics_endpoint_requires_its_own_token(settings: Settings) -> None:
+    # Pa RENTAL_METRICS_TOKEN: /metrics s'hapet, as me çelësin e adminit.
     app = create_app(settings)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         assert (await c.get("/metrics")).status_code == 401
+        admin_key = {"Authorization": "Bearer test-admin-key", "X-API-Key": "test-admin-key"}
+        assert (await c.get("/metrics", headers=admin_key)).status_code == 401
+
+    with_token = settings.model_copy(update={"metrics_token": SecretStr("m" * 40)})
+    app = create_app(with_token)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         wrong = await c.get("/metrics", headers={"Authorization": "Bearer gabim"})
         assert wrong.status_code == 401
+        admin = await c.get("/metrics", headers={"Authorization": "Bearer test-admin-key"})
+        assert admin.status_code == 401  # çelësi i adminit s'vlen këtu
+
+
+async def test_unknown_methods_share_one_series(settings: Settings) -> None:
+    app = create_app(settings)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        for i in range(20):
+            await c.request(f"X{i}", "/health")
+        await c.request("GET", "/health")
+    routes = app.state.metrics.routes
+    assert routes[("OTHER", "/health")].count == 20
+    assert {method for method, _ in routes} == {"OTHER", "GET"}
 
 
 async def test_periodic_job_reports_to_metrics() -> None:

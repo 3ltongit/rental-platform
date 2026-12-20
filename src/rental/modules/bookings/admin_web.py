@@ -376,7 +376,10 @@ async def booking_action(
     code = status.HTTP_200_OK
     try:
         if action == "cakto":  # vetëm superuseri: ia jep rezervimin një punonjësi
-            member = await staff_service.get(int(form.get("staff_id") or 0))
+            staff_id = form.get("staff_id", "")
+            if not staff_id.isdigit():
+                raise DomainError("Zgjidhni një punonjës.")
+            member = await staff_service.get(int(staff_id))
             await service.assign(booking_id, member, now=clock.utcnow())
             success = f"Rezervimi iu caktua {member.full_name}."
         else:

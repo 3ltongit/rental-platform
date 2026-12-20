@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rental.core.exceptions import ConflictError
 from rental.modules.bookings.models import (
     BLOCKING_STATUSES,
+    PUBLIC_SOURCES,
     Booking,
     BookingEvent,
     BookingStatus,
@@ -48,6 +49,20 @@ class BookingRepository:
             overlap = overlap.where(Booking.id != exclude_id)
         taken = await self.session.scalar(select(exists(overlap)))
         return not taken
+
+    async def count_open_pending(self, email: str, phone: str) -> int:
+        """Rezervimet publike ende pa konfirmim me këtë email ose telefon (klientë njëlloj)."""
+        count = await self.session.scalar(
+            select(func.count())
+            .select_from(Booking)
+            .join(Customer, Customer.id == Booking.customer_id)
+            .where(
+                Booking.status == BookingStatus.PENDING,
+                Booking.source.in_(PUBLIC_SOURCES),
+                or_(Customer.email == email, Booking.contact_phone == phone),
+            )
+        )
+        return count or 0
 
     async def busy_car_ids(self, start: datetime, end: datetime) -> set[int]:
         """Makinat e zëna (pjesërisht) në [start, end) - një query për gjithë listën."""

@@ -16,6 +16,7 @@ CATALOG: dict[str, str] = json.loads((ROOT / "web" / "locales" / "en.json").read
 # Kodi Python ku krijohen mesazhe që mund të shfaqen në faqen publike.
 PUBLIC_PYTHON = [
     "modules/bookings/web.py",
+    "modules/bookings/deps.py",
     "modules/bookings/service.py",
     "modules/bookings/schemas.py",
     "modules/bookings/pricing.py",
@@ -45,7 +46,8 @@ def _template_keys() -> set[str]:
 
 def _python_keys() -> set[str]:
     pattern = re.compile(
-        r"""(?:DomainError|ConflictError|NotFoundError|ForbiddenError|ValueError)\(\s*"""
+        r"""(?:DomainError|ConflictError|NotFoundError|ForbiddenError|TooManyRequestsError|ValueError)"""
+        r"""\(\s*"""
         r"""((?:"[^"]*"\s*)+)|error\s*=\s*"([^"]+)"|return\s+"([^"]+)"|message="([^"]+)\""""
     )
     keys = set()

@@ -1,6 +1,9 @@
 {#- Shabllon i përgjithshëm. Kontrollojeni me një jurist para përdorimit dhe, nëse duhet,
     zëvendësojeni me branding/templates/privacy/policy.sq.html për këtë klient. -#}
 {%- set days = privacy.retention_days -%}
+{%- macro period(n) -%}
+{%- if n % 365 == 0 %}{{ n // 365 }} {{ "vit" if n == 365 else "vjet" }}{% else %}{{ n }} ditë{% endif -%}
+{%- endmacro -%}
 <h1>Politika e privatësisë</h1>
 <p class="muted">Përditësuar më 20 dhjetor 2026</p>
 
@@ -52,9 +55,15 @@ kur ligji e kërkon.</p>
 {% if days %}
 <p>Të dhënat që ju identifikojnë (emri, kontakti, të dhënat e shoferit dhe shënimet)
 fshihen automatikisht
-<strong>{% if days % 365 == 0 %}{{ days // 365 }} {{ "vit" if days == 365 else "vjet" }}{% else %}{{ days }} ditë{% endif %}</strong>
+<strong>{{ period(days) }}</strong>
 pas përfundimit ose anulimit të qerasë. Mbeten vetëm të dhënat pa emër (datat, makina,
 çmimi) për kontabilitetin dhe statistikat.</p>
+{% if privacy.blacklist_days %}
+<p>Përjashtim: nëse kemi refuzuar shërbimin për një klient për shkak të një shkeljeje
+(p.sh. dëmtim i makinës ose mospagesë), ruajmë emrin, emailin dhe arsyen deri në
+<strong>{{ period(privacy.blacklist_days) }}</strong> nga qeraja e fundit, për të mbrojtur
+interesin tonë të ligjshëm. Pas këtij afati edhe këto të dhëna fshihen.</p>
+{% endif %}
 {% else %}
 <p>I ruajmë të dhënat për aq kohë sa nevojiten për rezervimin dhe sa kërkojnë detyrimet tona
 ligjore (p.sh. kontabiliteti), pastaj i fshijmë ose i anonimizojmë.</p>

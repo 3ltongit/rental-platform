@@ -32,6 +32,8 @@ def test_valid_production_settings() -> None:
         ({"email_backend": "console"}, "RENTAL_EMAIL_BACKEND"),
         ({"smtp_host": None}, "RENTAL_SMTP_HOST"),
         ({"email_from": None}, "RENTAL_EMAIL_FROM"),
+        ({"smtp_tls": "none"}, "RENTAL_SMTP_TLS=none"),
+        ({"metrics_token": "short"}, "RENTAL_METRICS_TOKEN duhet"),
         ({"admin_api_key": "short"}, "RENTAL_ADMIN_API_KEY duhet"),
         (
             {"admin_api_key": "ndrysho-me-nje-vlere-te-gjate-te-rastesishme"},
@@ -46,6 +48,10 @@ def test_valid_production_settings() -> None:
 def test_unsafe_production_settings_are_refused(overrides: dict[str, Any], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         _prod(**overrides)
+
+
+def test_production_allows_plain_smtp_to_a_local_relay() -> None:
+    assert _prod(smtp_tls="none", smtp_host="localhost").smtp_tls == "none"
 
 
 def test_development_allows_console_and_short_keys() -> None:

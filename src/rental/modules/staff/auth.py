@@ -151,6 +151,27 @@ class LoginThrottle:
     def is_blocked(self, keys: LoginKeys, now: float | None = None) -> bool:
         return any(not self._limiters[kind].allowed(key, now) for kind, key in keys.items())
 
+    def attempt(self, keys: LoginKeys, now: float | None = None) -> dict[str, float] | None:
+        """Zë një provë PARA kontrollit të fjalëkalimit; None = e bllokuar.
+
+        Kontrolli dhe regjistrimi bëhen në një hap (pa `await` mes tyre): provat paralele
+        s'e kalojnë kufirin, sepse secila numërohet si e dështuar që në fillim. Kur hyrja ka
+        sukses, `succeeded` e kthen provën.
+        """
+        if self.is_blocked(keys, now):
+            return None
+        return {kind: self._limiters[kind].acquire(key, now) or 0.0 for kind, key in keys.items()}
+
+    def succeeded(self, keys: LoginKeys, tickets: dict[str, float]) -> None:
+        """Hyrje e saktë: prova s'numërohet dhe provat e gabuara të këtij çifti fshihen.
+
+        Numëruesit e IP-së dhe të email-it s'fshihen: përndryshe kush ka një llogari do t'i
+        zerojë duke hyrë në të, dhe do të provonte pa kufi llogaritë e të tjerëve.
+        """
+        for kind, key in keys.items():
+            self._limiters[kind].release(key, tickets[kind])
+        self._limiters["pair"].reset(keys["pair"])
+
     def fail(self, keys: LoginKeys, now: float | None = None) -> None:
         for kind, key in keys.items():
             self._limiters[kind].record(key, now)

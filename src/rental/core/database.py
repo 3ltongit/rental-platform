@@ -62,8 +62,18 @@ class TimestampMixin:
     )
 
 
+# Një pyetje e ngecur (p.sh. pritje për një bllokim) ndërpritet pas kaq kohe, në vend që të
+# mbajë një lidhje dhe kërkesën pa fund. Shumë mbi pyetjet e zakonshme (milisekonda).
+STATEMENT_TIMEOUT_MS = 30_000
+
+
 def create_engine(database_url: str, *, echo: bool = False) -> AsyncEngine:
-    return create_async_engine(database_url, echo=echo, pool_pre_ping=True)
+    connect_args: dict[str, Any] = {}
+    if database_url.startswith("postgresql+asyncpg"):
+        connect_args["server_settings"] = {"statement_timeout": str(STATEMENT_TIMEOUT_MS)}
+    return create_async_engine(
+        database_url, echo=echo, pool_pre_ping=True, connect_args=connect_args
+    )
 
 
 def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

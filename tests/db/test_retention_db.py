@@ -141,14 +141,26 @@ async def test_open_bookings_and_blacklisted_customers_are_kept(
     )
     await _sql(engine, "UPDATE customers SET created_at = :at", at=OLD)
 
+    # Lista e zezë me afat më të gjatë (5 vjet nga qeraja e fundit, 4 vjet më parë): mbahet.
+    five_years = NOW - timedelta(days=5 * 365)
+    async with async_sessionmaker(engine)() as session, session.begin():
+        kept = await retention.anonymize_before(session, NOW - RETENTION, NOW, five_years)
     # Dy rezervimet e mbyllura po; asnjë klient: njëri ka një pending, tjetri është i bllokuar.
-    assert await _anonymize(engine) == retention.RetentionResult(bookings=2, customers=0)
+    assert kept == retention.RetentionResult(bookings=2, customers=0)
     assert await _row(engine, "SELECT contact_name FROM bookings WHERE id = :id", id=pending) == (
         "Arta Hoxha",
     )
     assert await _row(
         engine, "SELECT blacklist_reason FROM customers WHERE email = 'i-bllokuar@example.com'"
     ) == ("dëmtoi makinën",)
+
+    # Pa afat të veçantë: edhe klienti i bllokuar anonimizohet dhe del nga lista e zezë.
+    assert await _anonymize(engine) == retention.RetentionResult(bookings=0, customers=1)
+    assert await _row(
+        engine,
+        "SELECT full_name, is_blacklisted, blacklist_reason FROM customers "
+        "WHERE email LIKE 'anonim-%'",
+    ) == ("Anonim", False, None)
 
 
 async def test_background_job_uses_the_retention_period(

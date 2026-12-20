@@ -20,6 +20,7 @@ from rental.core.exceptions import register_exception_handlers
 from rental.core.i18n import LanguageMiddleware, build_translators
 from rental.core.logs import configure_logging
 from rental.core.metrics import Metrics, MetricsMiddleware
+from rental.core.pow import ReplayGuard
 from rental.core.ratelimit import RateLimiter
 from rental.core.security import SecurityHeadersMiddleware
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
@@ -68,10 +69,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Afati i ruajtjes së të dhënave personale (shih modules/bookings/retention.py).
         if settings.data_retention_days:
             retention = timedelta(days=settings.data_retention_days)
+            blacklist = timedelta(days=settings.blacklist_retention_days) or None
             tasks.append(
                 asyncio.create_task(
                     bookings_jobs.run_periodically(
-                        lambda: anonymize_expired_data(sessionmaker, retention),
+                        lambda: anonymize_expired_data(sessionmaker, retention, blacklist),
                         RETENTION_CHECK_INTERVAL,
                         name="data_retention",
                         metrics=metrics,
@@ -105,8 +107,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=version("rental"),
         debug=settings.debug,
         lifespan=lifespan,
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        # Në prodhim pa dokumentacion publik: s'ka pse t'i tregojë kujtdo endpoint-et e adminit.
+        docs_url=None if settings.environment == "prod" else "/api/docs",
+        openapi_url=None if settings.environment == "prod" else "/api/openapi.json",
     )
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker
@@ -117,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.booking_rate_limit
         else None
     )
+    app.state.booking_pow_guard = ReplayGuard()  # zgjidhjet e përdorura (core/pow.py)
     app.state.translators = build_translators(
         settings.site_languages, settings.default_language, settings.branding_dir
     )

@@ -1,5 +1,8 @@
 {$DOMAIN} {
 	encode gzip
+	# Shfletuesi përdor vetëm HTTPS për këtë domen për një vit (HSTS). Pa includeSubDomains:
+	# klienti mund të ketë nëndomene të tjera pa HTTPS.
+	header Strict-Transport-Security "max-age=31536000"
 	# Fotot e ngarkuara: kufiri i madhësisë kontrollohet edhe nga aplikacioni.
 	request_body {
 		max_size 20MB

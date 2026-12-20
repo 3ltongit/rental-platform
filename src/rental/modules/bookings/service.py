@@ -1,13 +1,18 @@
 import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from typing import Protocol
 
 from sqlalchemy.dialects.postgresql import Range
 
-from rental.core.exceptions import ConflictError, DomainError, NotFoundError
+from rental.core.exceptions import (
+    ConflictError,
+    DomainError,
+    NotFoundError,
+    TooManyRequestsError,
+)
 from rental.modules.bookings.emails import queue_email, queue_staff_emails
 from rental.modules.bookings.models import (
     Booking,
@@ -34,6 +39,7 @@ from rental.modules.fleet.service import FleetService
 
 class BookingRepositoryProtocol(Protocol):
     async def is_car_available(self, car_id: int, start: datetime, end: datetime) -> bool: ...
+    async def count_open_pending(self, email: str, phone: str) -> int: ...
     async def busy_car_ids(self, start: datetime, end: datetime) -> set[int]: ...
     async def get_extras(self, extra_ids: Sequence[int]) -> Sequence[Extra]: ...
     async def add(self, booking: Booking) -> Booking: ...
@@ -48,6 +54,10 @@ SOURCE_ACTORS = {
 # 8 shifra hex = ~4 miliardë kombinime. Përplasjet janë shumë të rralla,
 # por të mundshme: provojmë me një referencë të re disa herë.
 REFERENCE_ATTEMPTS = 5
+
+# Rezervime publike njëherësh në pritje (pa konfirmim) për të njëjtin email/telefon. Një klient
+# i vërtetë rrallë ka më shumë; një bot që zë makina me të njëjtin kontakt ndalet këtu.
+MAX_OPEN_PENDING_PER_CONTACT = 2
 
 
 def _new_reference() -> str:
@@ -107,7 +117,9 @@ class BookingService:
         max_advance_days: int = 365,
         discount: Discount,
         languages: Sequence[str] = (),
+        tz: tzinfo = UTC,
     ) -> None:
+        self.tz = tz  # zona e kompanisë: datat "kalendarike" (mosha e shoferit)
         self.repo = repo
         # Modulet komunikojnë përmes shërbimeve, jo repository-ve.
         self.fleet = fleet
@@ -170,8 +182,14 @@ class BookingService:
         return {car.id for car in await self.fleet.list_cars()} - busy
 
     async def create_booking(
-        self, data: BookingCreate, *, source: BookingSource, now: datetime
+        self,
+        data: BookingCreate,
+        *,
+        source: BookingSource,
+        now: datetime,
+        public: bool = False,
     ) -> Booking:
+        """`public`: kërkesë pa stafin (faqja, aplikacioni pa çelës): kufiri sipas kontaktit."""
         quote = await self.quote(
             data.car_id,
             data.pickup_at,
@@ -182,9 +200,19 @@ class BookingService:
             now=now,
         )
         car, price, extras = quote.car, quote.price, quote.extras
-        check_driver(
-            car, data.driver.birth_date, data.driver.license_issued_on, data.pickup_at.date()
-        )
+        if public:
+            open_pending = await self.repo.count_open_pending(
+                data.customer.email.strip().lower(), data.customer.phone
+            )
+            if open_pending >= MAX_OPEN_PENDING_PER_CONTACT:
+                raise TooManyRequestsError(
+                    "Keni tashmë rezervime që presin konfirmim. Ju lutemi prisni konfirmimin "
+                    "ose na kontaktoni."
+                )
+        # Data lokale e marrjes (jo UTC): një marrje në 00:30 në Tiranë është 23:30 UTC e
+        # ditës së mëparshme, dhe shoferi që mbush moshën atë ditë do të refuzohej.
+        pickup_day = data.pickup_at.astimezone(self.tz).date()
+        check_driver(car, data.driver.birth_date, data.driver.license_issued_on, pickup_day)
         if self.languages and data.customer.language not in self.languages:
             # Gjuhë që faqja s'e ka: emailet do binin te parazgjedhja, por vlera e pavlefshme
             # do mbetej e ruajtur te klienti dhe rezervimi.

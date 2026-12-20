@@ -126,10 +126,15 @@ async def test_password_change_ends_other_sessions(app: FastAPI, panel: AsyncCli
     assert (await panel.get("/admin")).status_code == 303
 
 
-async def test_logout_clears_session(panel: AsyncClient) -> None:
+async def test_logout_clears_session(app: FastAPI, panel: AsyncClient) -> None:
+    stolen = dict(panel.cookies)  # p.sh. një kopje e vjedhur e cookie-t
     response = await panel.post("/admin/dalja", data={"csrf_token": await _csrf(panel)})
     assert response.status_code == 303
     assert (await panel.get("/admin")).status_code == 303
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test", cookies=stolen
+    ) as thief:
+        assert (await thief.get("/admin")).status_code == 303  # s'vlen më pas daljes
 
 
 # ---------------------------------------------------------------- CSRF dhe veprimet

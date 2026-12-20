@@ -44,6 +44,10 @@ class BookingSource(StrEnum):
     OFFICE = "office"
 
 
+# Rezervimet që bën vetë klienti (faqja, aplikacioni), pa stafin.
+PUBLIC_SOURCES = (BookingSource.WEB, BookingSource.APP)
+
+
 class ExtraPricing(StrEnum):
     PER_DAY = "per_day"  # p.sh. karrige fëmije 5 €/ditë
     PER_BOOKING = "per_booking"  # p.sh. pastrim 15 € një herë

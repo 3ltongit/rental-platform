@@ -1,6 +1,9 @@
 {#- General template. Have it reviewed by a lawyer before use and, if needed, replace it with
     branding/templates/privacy/policy.en.html for this client. -#}
 {%- set days = privacy.retention_days -%}
+{%- macro period(n) -%}
+{%- if n % 365 == 0 %}{{ n // 365 }} year{{ "" if n == 365 else "s" }}{% else %}{{ n }} days{% endif -%}
+{%- endmacro -%}
 <h1>Privacy policy</h1>
 <p class="muted">Last updated: 20 December 2026</p>
 
@@ -52,9 +55,15 @@ authorities only when the law requires it.</p>
 {% if days %}
 <p>Data that identifies you (name, contact details, driver details and notes) is deleted
 automatically
-<strong>{% if days % 365 == 0 %}{{ days // 365 }} year{{ "" if days == 365 else "s" }}{% else %}{{ days }} days{% endif %}</strong>
+<strong>{{ period(days) }}</strong>
 after the rental ends or is cancelled. Only data without your name (dates, car, price) is
 kept, for accounting and statistics.</p>
+{% if privacy.blacklist_days %}
+<p>Exception: if we have refused service to a customer because of a breach (e.g. damage to a
+car or non-payment), we keep their name, email address and the reason for up to
+<strong>{{ period(privacy.blacklist_days) }}</strong> after their last rental, to protect our
+legitimate interests. After that, this data is deleted too.</p>
+{% endif %}
 {% else %}
 <p>We keep data for as long as it is needed for the booking and as our legal obligations
 (e.g. accounting) require, then we delete or anonymise it.</p>

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from rental.core.exceptions import ConflictError, DomainError, NotFoundError
+from rental.core.exceptions import ConflictError, DomainError, NotFoundError, TooManyRequestsError
 from rental.modules.bookings.models import Booking, BookingSource, Extra, ExtraPricing
 from rental.modules.bookings.pricing import Discount
 from rental.modules.bookings.repository import DuplicateReferenceError
@@ -23,8 +23,11 @@ WEB = BookingSource.WEB
 
 
 class FakeBookingRepository:
-    def __init__(self, *, available: bool = True, taken_references: int = 0) -> None:
+    def __init__(
+        self, *, available: bool = True, taken_references: int = 0, open_pending: int = 0
+    ) -> None:
         self.available = available
+        self.open_pending = open_pending  # rezervime publike në pritje me të njëjtin kontakt
         self.taken_references = taken_references  # sa herë referenca "ekziston"
         self.added: list[Booking] = []
         self.tried_references: list[str] = []
@@ -43,6 +46,9 @@ class FakeBookingRepository:
 
     async def is_car_available(self, car_id: int, start: datetime, end: datetime) -> bool:
         return self.available
+
+    async def count_open_pending(self, email: str, phone: str) -> int:
+        return self.open_pending
 
     async def get_extras(self, extra_ids: Sequence[int]) -> Sequence[Extra]:
         return [self.extras[i] for i in extra_ids if i in self.extras]
@@ -157,6 +163,35 @@ async def test_too_young_driver_is_rejected() -> None:
         await _service(FakeBookingRepository()).create_booking(
             _data(driver=driver), source=WEB, now=NOW
         )
+
+
+async def test_driver_age_uses_the_local_pickup_date() -> None:
+    """Marrje në 00:30 në Tiranë (23:30 UTC e ditës së mëparshme), ditën kur shoferi mbush 21
+    vjeç: lejohet. Me datën UTC do të refuzohej si 20-vjeçar."""
+    from zoneinfo import ZoneInfo
+
+    tirana = ZoneInfo("Europe/Tirane")
+    pickup = datetime(2026, 12, 10, 0, 30, tzinfo=tirana).astimezone(UTC)
+    driver = _data().driver.model_copy(update={"birth_date": date(2005, 12, 10)})
+    data = _data(driver=driver).model_copy(
+        update={"pickup_at": pickup, "return_at": pickup + timedelta(days=2)}
+    )
+    service = _service(FakeBookingRepository())
+    service.tz = tirana
+    booking = await service.create_booking(data, source=WEB, now=pickup - timedelta(days=3))
+    assert booking.driver_birth_date == date(2005, 12, 10)
+    service.tz = UTC  # me UTC: 9 dhjetor, ende 20 vjeç
+    with pytest.raises(DomainError, match="21 vjeç"):
+        await service.create_booking(data, source=WEB, now=pickup - timedelta(days=3))
+
+
+async def test_contact_with_open_pending_bookings_is_limited() -> None:
+    service = _service(FakeBookingRepository(open_pending=2))
+    with pytest.raises(TooManyRequestsError, match="presin konfirmim"):
+        await service.create_booking(_data(), source=WEB, now=NOW, public=True)
+    # Stafi (paneli, API me çelës) s'kufizohet: rezervon për klientin.
+    booking = await service.create_booking(_data(), source=WEB, now=NOW)
+    assert booking.source == WEB
 
 
 async def test_too_new_license_is_rejected() -> None:
