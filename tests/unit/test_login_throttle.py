@@ -48,3 +48,29 @@ def test_block_expires_and_success_resets() -> None:
     throttle.reset(k)
     throttle.fail(k, now=1001)
     assert not throttle.is_blocked(k, now=1002)
+
+
+def test_attempts_are_counted_before_the_password_check() -> None:
+    """Provat paralele: secila zë vendin e vet para se të kontrollohet fjalëkalimi."""
+    throttle = LoginThrottle(LIMITS, window=900)
+    k = keys("pronari@k.al", "6.6.6.6")
+    tickets = [throttle.attempt(k, now=0) for _ in range(8)]
+    assert sum(t is not None for t in tickets) == 5
+    assert throttle.is_blocked(k, now=1)
+
+
+def test_successful_login_frees_its_attempt_but_keeps_ip_and_email_counters() -> None:
+    throttle = LoginThrottle(LIMITS, window=900)
+    for i in range(14):
+        throttle.fail(keys(f"u{i}@k.al", "6.6.6.6"), now=0)
+    own = keys("insider@k.al", "6.6.6.6")
+    for _ in range(4):
+        throttle.fail(own, now=0)
+    tickets = throttle.attempt(own, now=1)
+    assert tickets is not None
+    throttle.succeeded(own, tickets)
+    assert throttle.attempt(own, now=2) is not None  # çifti u zerua
+    # IP-ja mban 14 + 4 + 1 prova: hyrja në llogarinë e vet s'i fshin. Dy prova të tjera
+    # mbi llogari të huaja e çojnë në 20 dhe IP-ja bllokohet.
+    throttle.fail(keys("tjeter@k.al", "6.6.6.6"), now=3)
+    assert throttle.is_blocked(keys("tjeter2@k.al", "6.6.6.6"), now=4)

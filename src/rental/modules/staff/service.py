@@ -1,4 +1,6 @@
-from collections.abc import Sequence
+import asyncio
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Protocol
 
@@ -12,6 +14,23 @@ _hasher = PasswordHash.recommended()  # Argon2id
 # përgjigjes të jetë e njëjtë (s'zbulohet nëse llogaria ekziston).
 _DUMMY_HASH = _hasher.hash("fjalekalim-qe-nuk-perdoret-kurre")
 MIN_PASSWORD_LENGTH = 10
+
+# Argon2 zgjat ~150 ms CPU. Në event loop do ta bllokonte gjithë serverin (një proces) për
+# çdo provë hyrjeje; këtu ekzekutohet në thread, të shumtën 2 njëherësh, që një valë provash
+# të mos zërë as gjithë CPU-në.
+_HASH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="argon2")
+
+
+async def _off_loop[T](func: Callable[..., T], *args: str) -> T:
+    return await asyncio.get_running_loop().run_in_executor(_HASH_EXECUTOR, func, *args)
+
+
+async def hash_password(password: str) -> str:
+    return await _off_loop(_hasher.hash, password)
+
+
+async def verify_password(password: str, password_hash: str) -> bool:
+    return await _off_loop(_hasher.verify, password, password_hash)
 
 
 class StaffRepositoryProtocol(Protocol):
@@ -43,7 +62,7 @@ class StaffService:
         staff = Staff(
             email=email,
             full_name=full_name.strip(),
-            password_hash=_hasher.hash(password),
+            password_hash=await hash_password(password),
             is_active=True,
             is_superuser=is_superuser,
             session_version=1,
@@ -54,9 +73,9 @@ class StaffService:
         """Kthen punonjësin aktiv nëse fjalëkalimi është i saktë, përndryshe None."""
         staff = await self.repo.get_by_email(_normalize_email(email))
         if staff is None:
-            _hasher.verify(password, _DUMMY_HASH)  # e njëjta kohë si kur llogaria ekziston
+            await verify_password(password, _DUMMY_HASH)  # e njëjta kohë si kur ekziston
             return None
-        valid, new_hash = _hasher.verify_and_update(password, staff.password_hash)
+        valid, new_hash = await _off_loop(_hasher.verify_and_update, password, staff.password_hash)
         if not valid or not staff.is_active:
             return None
         if new_hash:  # parametrat e Argon2 u forcuan që nga hash-i i vjetër
@@ -108,11 +127,17 @@ class StaffService:
         staff.is_active = is_active
         return await self.repo.save(staff)
 
+    async def end_sessions(self, staff_id: int) -> None:
+        """Dalja: çdo cookie e lëshuar më parë për këtë llogari s'vlen më."""
+        staff = await self.get(staff_id)
+        staff.session_version += 1
+        await self.repo.save(staff)
+
     async def change_own_password(
         self, staff_id: int, current_password: str, new_password: str
     ) -> Staff:
         staff = await self.get(staff_id)
-        if not _hasher.verify(current_password, staff.password_hash):
+        if not await verify_password(current_password, staff.password_hash):
             raise DomainError("Fjalëkalimi aktual nuk është i saktë.")
         return await self.set_password(staff_id, new_password)
 
@@ -122,6 +147,6 @@ class StaffService:
         staff = await self.repo.get(staff_id)
         if staff is None:
             raise DomainError("Llogaria nuk u gjet.")
-        staff.password_hash = _hasher.hash(password)
+        staff.password_hash = await hash_password(password)
         staff.session_version += 1  # nxjerr jashtë sesionet e tjera
         return await self.repo.save(staff)

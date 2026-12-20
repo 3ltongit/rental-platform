@@ -92,6 +92,8 @@
     <label class="wide"><span>{{ _("Shënime") }} <small>{{ _("(opsionale)") }}</small></span>
       <textarea name="notes" maxlength="2000" rows="3">{{ v.get('notes', '') }}</textarea>
     </label>
+    {# Kundër botëve: shfletuesi zgjidh sfidën ndërsa plotësohet formulari (static/js/pow.js). #}
+    {% if pow_challenge %}<input type="hidden" name="pow" value="" data-pow="{{ pow_challenge | tojson | forceescape }}">{% endif %}
     {# Kundër spam-it: njerëzit s'e shohin, botët e plotësojnë. #}
     <div class="hp" aria-hidden="true">
       <label>{{ _("Mos e plotësoni") }} <input name="{{ honeypot }}" tabindex="-1" autocomplete="off"></label>

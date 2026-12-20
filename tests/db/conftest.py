@@ -4,6 +4,7 @@ Ekzekutohen vetëm kur `RENTAL_TEST_DATABASE_URL` është vendosur (në CI). Dat
 duhet të jetë vetëm për teste: tabelat pastrohen para çdo testi.
 """
 
+import hashlib
 import io
 import os
 import re
@@ -161,13 +162,19 @@ async def book(
     days: float,
     *,
     email: str = "arta@example.com",
+    phone: str | None = None,
     **extra: Any,
 ) -> Response:
+    # Telefon i ndryshëm për çdo email (përndryshe do të ishin "i njëjti klient" për kufirin e
+    # rezervimeve në pritje, shih service.MAX_OPEN_PENDING_PER_CONTACT).
+    if phone is None:
+        digest = int(hashlib.sha256(email.lower().encode()).hexdigest(), 16)
+        phone = "+355691234567" if email == "arta@example.com" else f"+35569{digest % 10**7:07d}"
     body = {
         "car_id": car_id,
         "pickup_at": iso(start),
         "return_at": iso(start + timedelta(days=days)),
-        "customer": {"email": email, "full_name": "Arta Hoxha", "phone": "+355691234567"},
+        "customer": {"email": email, "full_name": "Arta Hoxha", "phone": phone},
         "driver": {
             "full_name": "Arta Hoxha",
             "birth_date": "1990-03-10",

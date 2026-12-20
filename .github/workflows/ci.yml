@@ -45,10 +45,50 @@ jobs:
           uv export --frozen --no-dev --no-emit-project --format requirements-txt > requirements.txt
           uvx pip-audit --strict --disable-pip --no-deps -r requirements.txt
 
+  image-check:
+    # Në çdo PR dhe push: image-i ndërtohet dhe niset si te klienti (migrimet, pastaj
+    # uvicorn), që një Dockerfile i prishur të dalë para tag-ut, jo në lëshim.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rental
+          POSTGRES_PASSWORD: rental
+          POSTGRES_DB: rental
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rental"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          push: false
+          load: true
+          tags: rental:ci
+      - name: Nisja e image-it dhe /health/ready
+        run: |
+          docker run -d --name app --network host \
+            -e RENTAL_DATABASE_URL=postgresql+asyncpg://rental:rental@localhost:5432/rental \
+            -e RENTAL_ADMIN_API_KEY=ci-admin-key \
+            -e RENTAL_SECRET_KEY=ci-secret-key-ci-secret-key-ci-secret \
+            -e RENTAL_EMAIL_SEND_INTERVAL_SECONDS=0 \
+            rental:ci
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/health/ready; then exit 0; fi
+            sleep 2
+          done
+          docker logs app
+          exit 1
+
   image:
     # Çdo tag v1.2.3 ndërton një image të versionuar për të gjithë klientët.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, image-check]
     runs-on: ubuntu-latest
     permissions:
       packages: write

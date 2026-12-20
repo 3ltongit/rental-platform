@@ -147,3 +147,111 @@ async def test_ready_checks_the_database(public: AsyncClient) -> None:
     response = await public.get("/health/ready")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+async def test_queries_have_a_statement_timeout(app: FastAPI) -> None:
+    async with app.state.sessionmaker() as session:
+        value = (await session.execute(text("SHOW statement_timeout"))).scalar_one()
+    assert value == "30s"
+
+
+# ---------------------------------------------------------------- Proof-of-work dhe kontakti
+
+
+@pytest.fixture
+def with_pow(app: FastAPI) -> None:
+    app.state.settings = app.state.settings.model_copy(update={"booking_pow_max_number": 300})
+
+
+def _web_form(email: str, start_days: int) -> dict[str, str]:
+    return {
+        "nga": future(start_days).strftime("%Y-%m-%dT10:00"),
+        "deri": future(start_days + 2).strftime("%Y-%m-%dT10:00"),
+        "email": email,
+        "full_name": "Web Klient",
+        "phone": f"+3556922{start_days:05d}",
+        "birth_date": "1985-05-05",
+        "license_number": "XY998877",
+        "license_issued_on": "2010-01-01",
+    }
+
+
+def _challenge_from(page: str) -> dict[str, object]:
+    import html
+    import json
+    import re
+
+    match = re.search(r'data-pow="([^"]+)"', page)
+    assert match, "formulari s'ka sfidë"
+    return json.loads(html.unescape(match.group(1)))  # type: ignore[no-any-return]
+
+
+async def test_web_booking_requires_a_solved_challenge(
+    with_pow: None, api: AsyncClient, public: AsyncClient
+) -> None:
+    from rental.core import pow as proof_of_work
+
+    car_id = await _car(api)
+    page = (await public.get(f"/rezervo/{car_id}")).text
+    proof = proof_of_work.solve(_challenge_from(page))
+
+    missing = await public.post(f"/rezervo/{car_id}", data=_web_form("a@example.com", 0))
+    assert missing.status_code == 400 and "Verifikimi kundër botëve" in missing.text
+    assert "data-pow=" in missing.text  # formulari i rishfaqur ka sfidë të re
+
+    form = _web_form("a@example.com", 0) | {"pow": proof}
+    created = await public.post(f"/rezervo/{car_id}", data=form)
+    assert created.status_code == 200 and "Verifikimi" not in created.text, created.text
+    # E njëjta zgjidhje s'vlen për një rezervim të dytë.
+    again = await public.post(
+        f"/rezervo/{car_id}", data=_web_form("b@example.com", 10) | {"pow": proof}
+    )
+    assert again.status_code == 400
+
+
+async def test_api_booking_requires_a_solved_challenge(
+    with_pow: None, api: AsyncClient, public: AsyncClient
+) -> None:
+    from rental.core import pow as proof_of_work
+
+    car_id = await _car(api)
+    assert (await book(public, car_id, future(0), 1)).status_code == 400
+    challenge = ok(await public.get("/api/v1/bookings/challenge"))
+    proof = proof_of_work.solve(challenge)
+    response = await public.post(
+        "/api/v1/bookings",
+        json={
+            "car_id": car_id,
+            "pickup_at": future(0).isoformat(),
+            "return_at": future(1).isoformat(),
+            "customer": {"email": "a@example.com", "full_name": "Arta", "phone": "+355691234567"},
+            "driver": {
+                "full_name": "Arta Hoxha",
+                "birth_date": "1990-03-10",
+                "license_number": "AL123456",
+                "license_issued_on": "2010-05-01",
+            },
+        },
+        headers={"X-Booking-Proof": proof},
+    )
+    assert response.status_code == 201, response.text
+    # Stafi me çelës API s'ka nevojë për sfidë.
+    ok(await book(api, car_id, future(10), 1), 201)
+
+
+async def test_one_contact_cannot_hold_many_pending_bookings(
+    api: AsyncClient, public: AsyncClient
+) -> None:
+    car_id = await _car(api)
+    ok(await book(public, car_id, future(0), 1, email="bot@example.com"), 201)
+    ok(await book(public, car_id, future(5), 1, email="bot@example.com"), 201)
+    third = await book(public, car_id, future(10), 1, email="BOT@example.com")
+    assert third.status_code == 429 and "presin konfirmim" in third.text
+    # I njëjti telefon me një email tjetër: po ai klient.
+    first = ok(await api.get("/api/v1/bookings/1"))
+    phone = first["contact_phone"]
+    other = await book(public, car_id, future(15), 1, email="tjeter@example.com", phone=phone)
+    assert other.status_code == 429
+    # Pasi stafi konfirmon një, klienti mund të rezervojë sërish.
+    ok(await api.post("/api/v1/bookings/1/confirm"))
+    ok(await book(public, car_id, future(20), 1, email="bot@example.com"), 201)

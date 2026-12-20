@@ -98,6 +98,9 @@ def test_gif_is_rejected_even_if_valid() -> None:
         process_image(out.getvalue())
 
 
+@pytest.mark.filterwarnings(
+    "ignore::PIL.Image.DecompressionBombWarning"
+)  # Pillow e njofton; ne e refuzojmë
 def test_decompression_bomb_is_rejected() -> None:
     # PNG i vogël në disk, por me 10000 x 10000 = 100 milionë piksele.
     out = io.BytesIO()
@@ -105,3 +108,17 @@ def test_decompression_bomb_is_rejected() -> None:
     assert len(out.getvalue()) < 100_000
     with pytest.raises(DomainError):
         process_image(out.getvalue())
+
+
+def test_huge_resolution_is_rejected_before_decoding() -> None:
+    import io
+
+    from PIL import Image
+
+    from rental.core import imaging
+    from rental.core.exceptions import DomainError
+
+    out = io.BytesIO()
+    Image.new("1", (8000, 8000)).save(out, format="PNG")  # 64 MP, skedar i vogël
+    with pytest.raises(DomainError, match="rezolucion"):
+        imaging.process_image(out.getvalue())

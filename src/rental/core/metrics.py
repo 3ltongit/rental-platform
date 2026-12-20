@@ -19,6 +19,9 @@ logger = logging.getLogger(__name__)
 BUCKETS = (0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0)
 # Kërkesat më të ngadalta se kaq shënohen në log (WARNING).
 SLOW_REQUEST_SECONDS = 2.0
+# Metoda të tjera (çdo fjalë pranohet nga HTTP) mblidhen te "OTHER": përndryshe çdo metodë e
+# shpikur do të krijonte një seri të re në memorie.
+KNOWN_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 UNMATCHED = "(pa rrugë)"  # 404: s'mbahen sipas URL-së, që numri i serive të mos rritet pa kufi
 
 
@@ -139,7 +142,8 @@ class MetricsMiddleware:
         finally:
             seconds = time.perf_counter() - start
             route = route_label(scope)
-            self.metrics.observe_request(scope["method"], route, status, seconds)
+            method = scope["method"] if scope["method"] in KNOWN_METHODS else "OTHER"
+            self.metrics.observe_request(method, route, status, seconds)
             if seconds >= SLOW_REQUEST_SECONDS:
                 logger.warning(
                     "Kërkesë e ngadaltë: %s %s %.1f s (%d)",

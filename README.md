@@ -12,7 +12,8 @@ uv run uvicorn --factory rental.main:create_app --reload
 ```
 
 - Faqja: http://localhost:8000/makinat
-- API docs: http://localhost:8000/api/docs
+- API docs: http://localhost:8000/api/docs (vetëm jashtë prodhimit; me
+  `RENTAL_ENVIRONMENT=prod` `/api/docs` dhe `/api/openapi.json` s'shërbehen)
 - Endpoint-et e shkrimit (p.sh. `POST /api/v1/cars`) kërkojnë header-in
   `X-API-Key: <RENTAL_ADMIN_API_KEY>`.
 - `POST /api/v1/bookings` është publik (burimi: `app`). Me `X-API-Key` mund të jepet
@@ -31,6 +32,15 @@ lart; 0 = pa zbritje. Faqja e shfaq sipas këtyre vlerave. Rregulli ngrihet te �
 - Të shumtën `RENTAL_BOOKING_RATE_LIMIT` (10) rezervime të reja në orë nga e njëjta IP
   (në memorie). Vendi zihet para krijimit dhe lirohet kur krijimi dështon, ndaj kërkesat
   paralele s'e kalojnë kufirin dhe numërohen vetëm rezervimet e krijuara.
+
+- **Proof-of-work** (`core/pow.py`, `static/js/pow.js`): shfletuesi zgjidh një sfidë të
+  vogël SHA-256 ndërsa klienti plotëson formularin (rreth 1–2 s, s'ndihet). Pa palë të
+  treta dhe pa cookies; një zgjidhje vlen për një rezervim dhe skadon pas 2 orësh. Për një bot
+  çdo rezervim kushton CPU. Vështirësia: `RENTAL_BOOKING_POW_MAX_NUMBER` (50000; 0 = fikur).
+  Klientët e API-së pa çelës marrin sfidën te `GET /api/v1/bookings/challenge` dhe e dërgojnë
+  zgjidhjen te header-i `X-Booking-Proof`; stafi me `X-API-Key` s'ka sfidë.
+- Të shumtën 2 rezervime publike njëherësh në pritje për të njëjtin email ose telefon. Pasi
+  stafi konfirmon njërin, klienti mund të rezervojë sërish.
 
 **Një proces i vetëm.** Ky kufi dhe ai i hyrjeve në panel mbahen në memorien e procesit:
 image-i nis uvicorn me `--workers 1` dhe çdo klient ka një server. Mos e nis me më shumë
@@ -77,7 +87,11 @@ Faqja publike është shqip (`/makinat`) dhe anglisht (`/en/makinat`); paneli mb
 
 Hyrja bllokohet për 15 minuta pas 5 provash të gabuara për të njëjtin email nga e njëjta IP,
 20 provash nga një IP (çdo email) ose 50 provash për një email (nga çdo IP). Kështu një
-i huaj s'e mban dot pronarin jashtë panelit me disa prova nga një adresë tjetër.
+i huaj s'e mban dot pronarin jashtë panelit me disa prova nga një adresë tjetër. Çdo provë
+numërohet para kontrollit të fjalëkalimit, ndaj provat paralele s'e kalojnë kufirin; Argon2
+ekzekutohet jashtë event loop-it (të shumtën 2 njëherësh), që provat të mos e ngrijnë faqen.
+
+"Dil" e anulon sesionin edhe në pajisjet e tjera: një cookie e kopjuar s'vlen më pas daljes.
 
 Superuseri i parë krijohet nga terminali (fjalëkalimi kërkohet pa u shfaqur, të paktën 10 shenja);
 të tjerët i krijon ai nga paneli:
@@ -195,7 +209,9 @@ Anonimizimi bëhet vetë një herë në nisje dhe pastaj çdo 24 orë
   statistikat. Historia shënon "Të dhënat personale u fshinë". Rezervimet e hapura s'preken.
 - **Klientët** pa asnjë rezervim me të dhëna: emaili bëhet `anonim-<id>@anonim.invalid`,
   emri "Anonim", fshihen telefoni dhe shënimet. Nëse personi rezervon sërish, krijohet një
-  klient i ri. Klientët në **listën e zezë** mbahen, që stafi t'i njohë.
+  klient i ri. Edhe klientët në **listën e zezë** anonimizohen (dhe dalin nga lista), përveç
+  kur `RENTAL_BLACKLIST_RETENTION_DAYS` është më i gjatë se afati i përgjithshëm: atëherë
+  mbahen aq ditë nga qeraja e tyre e fundit, dhe politika e privatësisë e përmend vetë.
 - **S'kthehet mbrapsht.** Kopjet (backup) e mbajnë të dhënën edhe `BACKUP_KEEP_DAYS` ditë.
 
 Para aktivizimit te një klient me histori, shiko sa do të preken; mund të anonimizosh edhe
@@ -253,15 +269,16 @@ databaza:
   dërguara në 24 orët e fundit, emailet në pritje (sa po riprovohen dhe sa vonohet më i
   vjetri), gjendja e detyrave në sfond (suksesi i fundit, dështimet, gabimi i fundit) dhe
   rrugët më të ngadalta (mesatarja, p95, gabimet 5xx).
-- **`/metrics`** në formatin e Prometheus, me `X-API-Key: <RENTAL_ADMIN_API_KEY>` ose
-  `Authorization: Bearer <RENTAL_ADMIN_API_KEY>`, për një sistem monitorimi:
+- **`/metrics`** në formatin e Prometheus, me `Authorization: Bearer <RENTAL_METRICS_TOKEN>`,
+  për një sistem monitorimi. Token-i është vetëm për lexim (jo çelësi i adminit, që ndryshon
+  rezervime); pa të `/metrics` s'hapet:
 
   ```yaml
   scrape_configs:
     - job_name: rental-emri-klientit
       scheme: https
       static_configs: [{targets: ["www.autoalba.al"]}]
-      authorization: {credentials: "<RENTAL_ADMIN_API_KEY>"}
+      authorization: {credentials: "<RENTAL_METRICS_TOKEN>"}
   ```
 
   Seritë: `rental_http_request_duration_seconds` (histogram sipas metodës dhe rrugës),

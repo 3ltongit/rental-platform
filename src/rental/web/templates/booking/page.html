@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Rezervo") }} {{ car.brand }} {{ car.model }} – {{ company_name }}{% endblock %}
+{% block head %}<script src="{{ static_url('js/pow.js') }}" defer></script>{% endblock %}
 {% block content %}
 <a class="back-link" href="{{ url('/makinat') }}">← {{ _("Të gjitha makinat") }}</a>
 <div class="booking-layout">

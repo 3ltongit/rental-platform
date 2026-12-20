@@ -90,6 +90,8 @@ async def test_release_and_superuser_assignment(
     assert (
         await _post(team["drita"], f"{base}/cakto", {"staff_id": str(besa_id)})
     ).status_code == 403  # type: ignore[attr-defined]
+    invalid = await _post(team["boss"], f"{base}/cakto", {"staff_id": "abc"})
+    assert invalid.status_code == 400 and "Zgjidhni një punonjës" in invalid.text  # type: ignore[attr-defined]
     assigned = await _post(team["boss"], f"{base}/cakto", {"staff_id": str(besa_id)})
     assert "iu caktua Besa" in assigned.text  # type: ignore[attr-defined]
     # Superuseri vepron edhe pa e marrë.

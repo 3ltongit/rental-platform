@@ -31,6 +31,7 @@ def settings(tmp_path: Path) -> Settings:
         environment="test",
         media_dir=tmp_path / "media",
         booking_rate_limit=0,  # testet krijojnë shumë rezervime; një test i dedikuar e provon
+        booking_pow_max_number=0,  # proof-of-work: testet e dedikuara e ndezin
     )
 
 

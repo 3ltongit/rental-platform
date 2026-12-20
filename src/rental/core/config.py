@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Mbron API-në e adminit (header `X-API-Key`), p.sh. për integrime.
     admin_api_key: SecretStr
+    # Vetëm për leximin e /metrics (Prometheus). Bosh = /metrics i çaktivizuar. I ndarë nga
+    # admin_api_key: sistemi i monitorimit s'duhet të mund të ndryshojë rezervime.
+    metrics_token: SecretStr | None = None
     # Nënshkruan cookie-t e sesionit të panelit. Ndryshimi i saj nxjerr jashtë gjithë stafin.
     secret_key: SecretStr = Field(min_length=32)
 
@@ -79,9 +82,15 @@ class Settings(BaseSettings):
     # Rezervime të reja nga e njëjta IP brenda një ore (0 = pa kufi). Kundër botëve që
     # bllokojnë flotën me rezervime pending.
     booking_rate_limit: int = Field(default=10, ge=0)
+    # Proof-of-work te rezervimi publik (core/pow.py): sa numra provon shfletuesi, mesatarisht
+    # gjysma (~1 s). 0 = pa sfidë (testet, ose kur ka një mbrojtje tjetër përpara).
+    booking_pow_max_number: int = Field(default=50_000, ge=0, le=10_000_000)
     # Të dhënat personale të klientit/shoferit anonimizohen kaq ditë pas përfundimit të
     # qerasë (kthimi ose anulimi). 0 = asnjëherë. Shih bookings/retention.py dhe README.
     data_retention_days: int = Field(default=0, ge=0)
+    # Klientët në listën e zezë mbahen kaq ditë nga qeraja e tyre e fundit (që stafi t'i njohë),
+    # pastaj anonimizohen si të tjerët. 0 = njësoj si data_retention_days.
+    blacklist_retention_days: int = Field(default=0, ge=0)
 
     # Adresa publike e faqes (për lidhjet në emaile), p.sh. "https://www.autoalba.al".
     site_url: str = "http://localhost:8000"
@@ -129,10 +138,19 @@ class Settings(BaseSettings):
                 problems.append("RENTAL_SMTP_HOST mungon")
             if not self.email_from:
                 problems.append("RENTAL_EMAIL_FROM mungon")
-        for name, key in (
+            local = self.smtp_host in ("localhost", "127.0.0.1", "::1")
+            if self.smtp_tls == "none" and not local:
+                problems.append(
+                    "RENTAL_SMTP_TLS=none dërgon fjalëkalimin SMTP pa enkriptim "
+                    "(lejohet vetëm për një server lokal)"
+                )
+        keys = [
             ("RENTAL_ADMIN_API_KEY", self.admin_api_key),
             ("RENTAL_SECRET_KEY", self.secret_key),
-        ):
+        ]
+        if self.metrics_token is not None:
+            keys.append(("RENTAL_METRICS_TOKEN", self.metrics_token))
+        for name, key in keys:
             value = key.get_secret_value()
             if value.startswith(_EXAMPLE_PREFIX):
                 problems.append(f"{name} ka ende vlerën shembull të .env.example")

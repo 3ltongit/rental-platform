@@ -148,6 +148,10 @@ def create_templates(
     env.globals["privacy"] = {
         "controller": settings.legal_name or settings.company_name,
         "retention_days": settings.data_retention_days,
+        # > retention_days: lista e zezë ruhet më gjatë dhe politika duhet ta thotë.
+        "blacklist_days": settings.blacklist_retention_days
+        if settings.blacklist_retention_days > settings.data_retention_days > 0
+        else 0,
     }
     # Skriptet opsionale të klientit (analitika, chat...): vetëm kur ekziston ky shabllon
     # te branding/templates/ shfaqen banner-i dhe lidhja "Preferencat e cookies".

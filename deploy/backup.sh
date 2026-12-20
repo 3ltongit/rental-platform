@@ -15,6 +15,8 @@
 # kopjoji edhe diku tjetër (shih README, "Backup-et"), përndryshe s'mbrojnë nga humbja
 # e serverit.
 set -u
+# Kopjet kanë të dhëna personale: vetëm pronari (root) i lexon, jo çdo përdorues i serverit.
+umask 077
 
 OUT="${BACKUP_DIR:-/backups}"
 MARKER="$OUT/.last-complete"

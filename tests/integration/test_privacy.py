@@ -79,3 +79,18 @@ async def test_optional_scripts_get_banner_and_preferences(with_consent: AsyncCl
     assert CONSENT_SCRIPT in html  # i bllokuar (type="text/plain") derisa të pranohet
     assert html.count("data-consent-open") == 2  # fundi i faqes + seksioni i cookies
     assert "<code>cookie_consent</code>" in html
+
+
+async def test_policy_mentions_longer_blacklist_retention(settings: Settings) -> None:
+    custom = settings.model_copy(
+        update={"data_retention_days": 1095, "blacklist_retention_days": 1825}
+    )
+    async for c in _client(custom):
+        sq = (await c.get("/privatesia")).text
+        en = (await c.get("/en/privatesia")).text
+    assert "<strong>3 vjet</strong>" in sq and "<strong>5 vjet</strong>" in sq
+    assert "<strong>5 years</strong>" in en
+
+
+async def test_policy_has_no_blacklist_exception_by_default(configured: AsyncClient) -> None:
+    assert "Përjashtim:" not in (await configured.get("/privatesia")).text

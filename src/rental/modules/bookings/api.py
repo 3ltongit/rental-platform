@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Header, Query, Request, status
 
 from rental.core import clock
 from rental.core.security import AdminDep, api_key_header, require_admin
@@ -8,7 +8,9 @@ from rental.modules.bookings.deps import (
     BookingAdminServiceDep,
     BookingServiceDep,
     ExtraServiceDep,
+    booking_challenge,
     booking_rate_slot,
+    check_booking_proof,
 )
 from rental.modules.bookings.models import BookingSource
 from rental.modules.bookings.schemas import (
@@ -32,21 +34,34 @@ from rental.modules.bookings.schemas import (
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
 
+@router.get("/challenge")
+async def booking_challenge_api(request: Request) -> dict[str, Any] | None:
+    """Sfida proof-of-work për rezervimin publik (null = s'kërkohet). Gjej `number` ku
+    SHA-256(salt + number) == challenge, dhe dërgoje te `X-Booking-Proof` si JSON i sfidës
+    me `number` shtuar. Shih core/pow.py."""
+    return booking_challenge(request)
+
+
 @router.post("", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
 async def create_booking(
     request: Request,
     data: BookingCreateIn,
     service: BookingServiceDep,
     api_key: Annotated[str | None, Depends(api_key_header)],
+    proof: Annotated[str | None, Header(alias="X-Booking-Proof")] = None,
 ) -> BookingRead:
-    """Publike (aplikacioni). Me X-API-Key: pa kufizim dhe me `source` (telefon, zyrë)."""
+    """Publike (aplikacioni), me `X-Booking-Proof` (shih /bookings/challenge).
+    Me X-API-Key: pa kufizim, pa sfidë dhe me `source` (telefon, zyrë)."""
     source = data.source or BookingSource.APP
     if api_key is not None or data.source is not None:
         require_admin(request, api_key)  # 401 kur çelësi mungon ose është i gabuar
         booking = await service.create_booking(data, source=source, now=clock.utcnow())
     else:
+        check_booking_proof(request, proof)
         with booking_rate_slot(request):
-            booking = await service.create_booking(data, source=source, now=clock.utcnow())
+            booking = await service.create_booking(
+                data, source=source, now=clock.utcnow(), public=True
+            )
     return BookingRead.model_validate(booking)
 
 

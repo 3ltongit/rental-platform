@@ -1,11 +1,12 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
 
+from rental.core import pow as proof_of_work
 from rental.core.database import SessionDep
-from rental.core.exceptions import TooManyRequestsError
+from rental.core.exceptions import DomainError, TooManyRequestsError
 from rental.core.ratelimit import RateLimiter
 from rental.modules.bookings.admin import BookingAdminService
 from rental.modules.bookings.extras import ExtraService
@@ -32,6 +33,7 @@ def get_booking_service(
         max_rental_days=settings.max_rental_days,
         max_advance_days=settings.max_booking_advance_days,
         languages=settings.site_languages,
+        tz=settings.tz,
         discount=Discount.from_percent(
             settings.long_rental_discount_percent, settings.long_rental_discount_min_days
         ),
@@ -86,3 +88,28 @@ def booking_rate_slot(request: Request) -> Iterator[None]:
     except BaseException:
         limiter.release(ip, ticket)
         raise
+
+
+# ---------------------------------------------------------------- Proof-of-work (core/pow.py)
+
+
+def booking_challenge(request: Request) -> dict[str, Any] | None:
+    """Sfida e re për formularin / klientin e API-së; None kur mbrojtja është e fikur."""
+    settings = request.app.state.settings
+    if not settings.booking_pow_max_number:
+        return None
+    return proof_of_work.create_challenge(
+        settings.secret_key.get_secret_value(), settings.booking_pow_max_number
+    )
+
+
+def check_booking_proof(request: Request, payload: str | None) -> None:
+    """Para çdo rezervimi publik: zgjidhja e sfidës, e saktë dhe e papërdorur."""
+    settings = request.app.state.settings
+    if not settings.booking_pow_max_number:
+        return
+    secret = settings.secret_key.get_secret_value()
+    if not payload or not proof_of_work.verify(
+        secret, payload, request.app.state.booking_pow_guard
+    ):
+        raise DomainError("Verifikimi kundër botëve dështoi. Provoni përsëri.")
