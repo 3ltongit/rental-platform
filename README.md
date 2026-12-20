@@ -181,9 +181,30 @@ datëlindja, numri i patentës dhe shënimet. Për to:
   Mbyll llogaritë e punonjësve që largohen dhe mos e ndaj çelësin API.
 - **Kopjet:** mbahen `BACKUP_KEEP_DAYS` ditë në server; jashtë serverit vetëm të
   enkriptuara (shih "Backup-et").
-- **Afati i ruajtjes:** çdo klient (kompania me qera) duhet të vendosë sa kohë i mban këto
-  të dhëna pas përfundimit të qerasë, sipas ligjit për mbrojtjen e të dhënave personale dhe
-  detyrimeve të veta kontabël.
+- **Afati i ruajtjes:** `RENTAL_DATA_RETENTION_DAYS` (`.env.example`: 1095 = 3 vjet; 0 =
+  asnjëherë). Çdo kompani e konfirmon afatin sipas ligjit për mbrojtjen e të dhënave
+  personale dhe detyrimeve të veta kontabël.
+
+Anonimizimi bëhet vetë një herë në nisje dhe pastaj çdo 24 orë
+(`modules/bookings/retention.py`):
+
+- **Rezervimet** e përfunduara ose të anuluara, kur kanë kaluar afatin nga kthimi/anulimi:
+  emri, telefoni, të dhënat e shoferit, numri i fluturimit, shënimet dhe arsyeja e anulimit
+  fshihen (datëlindja dhe data e patentës bëhen `1900-01-01`). Emailet e tyre fshihen.
+  Mbeten datat, makina, çmimet, km/karburanti dhe historia e stafit, për kontabilitetin dhe
+  statistikat. Historia shënon "Të dhënat personale u fshinë". Rezervimet e hapura s'preken.
+- **Klientët** pa asnjë rezervim me të dhëna: emaili bëhet `anonim-<id>@anonim.invalid`,
+  emri "Anonim", fshihen telefoni dhe shënimet. Nëse personi rezervon sërish, krijohet një
+  klient i ri. Klientët në **listën e zezë** mbahen, që stafi t'i njohë.
+- **S'kthehet mbrapsht.** Kopjet (backup) e mbajnë të dhënën edhe `BACKUP_KEEP_DAYS` ditë.
+
+Para aktivizimit te një klient me histori, shiko sa do të preken; mund të anonimizosh edhe
+menjëherë, pa pritur detyrën ditore:
+
+```bash
+docker compose exec app python -m rental.cli anonymize --dry-run
+docker compose exec app python -m rental.cli anonymize            # --days N për afat tjetër
+```
 
 ## Faqja publike: SEO dhe cache
 

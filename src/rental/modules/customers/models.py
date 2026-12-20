@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,3 +21,5 @@ class Customer(Base, TimestampMixin):
     is_blacklisted: Mapped[bool] = mapped_column(server_default=text("false"))
     blacklist_reason: Mapped[str | None] = mapped_column(String(255))
     internal_notes: Mapped[str | None] = mapped_column(Text)
+    # Kur u fshinë të dhënat personale (afati i ruajtjes, bookings/retention.py).
+    anonymized_at: Mapped[datetime | None]

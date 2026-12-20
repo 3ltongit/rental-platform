@@ -27,6 +27,7 @@ from rental.modules.bookings import api as bookings_api
 from rental.modules.bookings import jobs as bookings_jobs
 from rental.modules.bookings import web as bookings_web
 from rental.modules.bookings.emails import EmailRenderer, send_due_emails
+from rental.modules.bookings.retention import RETENTION_CHECK_INTERVAL, anonymize_expired_data
 from rental.modules.fleet import admin_web as fleet_admin_web
 from rental.modules.fleet import api as fleet_api
 from rental.modules.fleet import seo as fleet_seo
@@ -55,6 +56,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     bookings_jobs.run_periodically(
                         lambda: bookings_jobs.expire_pending_bookings(sessionmaker, max_age),
                         bookings_jobs.EXPIRY_CHECK_INTERVAL,
+                    )
+                )
+            )
+        # Afati i ruajtjes së të dhënave personale (shih modules/bookings/retention.py).
+        if settings.data_retention_days:
+            retention = timedelta(days=settings.data_retention_days)
+            tasks.append(
+                asyncio.create_task(
+                    bookings_jobs.run_periodically(
+                        lambda: anonymize_expired_data(sessionmaker, retention),
+                        RETENTION_CHECK_INTERVAL,
                     )
                 )
             )

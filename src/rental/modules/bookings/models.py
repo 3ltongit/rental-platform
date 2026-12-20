@@ -168,6 +168,8 @@ class Booking(Base, TimestampMixin):
 
     cancelled_at: Mapped[datetime | None]
     cancellation_reason: Mapped[str | None] = mapped_column(String(255))
+    # Kur u fshinë të dhënat personale (afati i ruajtjes, bookings/retention.py).
+    anonymized_at: Mapped[datetime | None]
 
     # Punonjësi që e ka marrë në menaxhim; të tjerët s'veprojnë mbi të (përveç superuserit).
     assigned_staff_id: Mapped[int | None] = mapped_column(

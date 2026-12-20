@@ -69,6 +69,7 @@ LABELS = {
     "claimed": "U mor në menaxhim",
     "released": "U lirua",
     "assigned": "U caktua",
+    "anonymized": "Të dhënat personale u fshinë",
 }
 
 
