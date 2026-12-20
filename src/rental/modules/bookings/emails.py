@@ -12,12 +12,13 @@ import html
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import lazyload
 
@@ -175,3 +176,54 @@ def _record_failure(email: OutboundEmail, exc: Exception, now: datetime) -> None
     else:
         email.next_attempt_at = now + RETRY_DELAYS[email.attempts - 1]
         logger.warning("Emaili %s dështoi (prova %d): %s", email.id, email.attempts, exc)
+
+
+# ---------------------------------------------------------------- Gjendja e radhës (metrikat)
+
+
+@dataclass(frozen=True)
+class OutboxStats:
+    pending: int  # në pritje (edhe ato që po riprovohen)
+    retrying: int  # në pritje pas të paktën një prove të dështuar
+    failed: int  # u dha pas shumë provash: s'do të dërgohen
+    sent_last_day: int
+    failed_last_day: int
+    # Sa kohë ka që pret emaili më i vonuar që duhej dërguar tashmë (0 = s'ka vonesë).
+    # Rritet kur detyra e dërgimit s'punon; serveri SMTP që s'përgjigjet duket te `retrying`.
+    overdue_seconds: float
+
+
+async def outbox_stats(session: AsyncSession, now: datetime) -> OutboxStats:
+    """Një pyetje e vetme mbi kutinë dalëse: sa presin, sa dështuan, sa e vjetër është radha."""
+    day_ago = now - timedelta(days=1)
+    pending = OutboundEmail.status == EmailStatus.PENDING
+    row = (
+        await session.execute(
+            select(
+                func.count().filter(pending),
+                func.count().filter(pending, OutboundEmail.attempts > 0),
+                func.count().filter(OutboundEmail.status == EmailStatus.FAILED),
+                func.count().filter(
+                    OutboundEmail.status == EmailStatus.SENT, OutboundEmail.sent_at >= day_ago
+                ),
+                # Një email "failed" s'ka sent_at: next_attempt_at mbetet nga prova e fundit
+                # (koha e saj + LEASE), mjaft afër për "24 orët e fundit".
+                func.count().filter(
+                    OutboundEmail.status == EmailStatus.FAILED,
+                    OutboundEmail.next_attempt_at >= day_ago,
+                ),
+                func.min(OutboundEmail.next_attempt_at).filter(
+                    pending, OutboundEmail.next_attempt_at <= now
+                ),
+            ).select_from(OutboundEmail)
+        )
+    ).one()
+    oldest_due = row[5]
+    return OutboxStats(
+        pending=row[0],
+        retrying=row[1],
+        failed=row[2],
+        sent_last_day=row[3],
+        failed_last_day=row[4],
+        overdue_seconds=(now - oldest_due).total_seconds() if oldest_due else 0.0,
+    )

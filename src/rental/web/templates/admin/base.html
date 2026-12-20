@@ -22,6 +22,7 @@
       {% if staff.is_superuser %}
       <a href="/admin/flota" {% if request.url.path.startswith(("/admin/flota", "/admin/shtesat")) %}aria-current="page"{% endif %}>Flota</a>
       <a href="/admin/stafi" {% if request.url.path.startswith("/admin/stafi") %}aria-current="page"{% endif %}>Stafi</a>
+      <a href="/admin/sistemi" {% if request.url.path.startswith("/admin/sistemi") %}aria-current="page"{% endif %}>Sistemi</a>
       {% endif %}
     </nav>
     <form method="post" action="/admin/dalja" class="logout">

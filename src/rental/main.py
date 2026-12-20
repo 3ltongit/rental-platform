@@ -19,6 +19,7 @@ from rental.core.email import create_sender
 from rental.core.exceptions import register_exception_handlers
 from rental.core.i18n import LanguageMiddleware, build_translators
 from rental.core.logs import configure_logging
+from rental.core.metrics import Metrics, MetricsMiddleware
 from rental.core.ratelimit import RateLimiter
 from rental.core.security import SecurityHeadersMiddleware
 from rental.core.templates import DEFAULT_TEMPLATES, create_templates
@@ -34,6 +35,7 @@ from rental.modules.fleet import seo as fleet_seo
 from rental.modules.privacy import web as privacy_web
 from rental.modules.staff import web as staff_web
 from rental.modules.staff.auth import register_auth
+from rental.modules.system import web as system_web
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level)
     engine = create_engine(settings.database_url, echo=settings.debug)
     sessionmaker = create_sessionmaker(engine)
+    metrics = Metrics()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -57,6 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     bookings_jobs.run_periodically(
                         lambda: bookings_jobs.expire_pending_bookings(sessionmaker, max_age),
                         bookings_jobs.EXPIRY_CHECK_INTERVAL,
+                        name="pending_expiry",
+                        metrics=metrics,
                     )
                 )
             )
@@ -68,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     bookings_jobs.run_periodically(
                         lambda: anonymize_expired_data(sessionmaker, retention),
                         RETENTION_CHECK_INTERVAL,
+                        name="data_retention",
+                        metrics=metrics,
                     )
                 )
             )
@@ -81,6 +88,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             sessionmaker, app.state.email_sender, renderer, now=datetime.now(UTC)
                         ),
                         timedelta(seconds=settings.email_send_interval_seconds),
+                        name="email_outbox",
+                        metrics=metrics,
                     )
                 )
             )
@@ -101,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker
+    app.state.metrics = metrics
     app.state.email_sender = create_sender(settings)  # testet e zëvendësojnë
     app.state.booking_limiter = (
         RateLimiter(settings.booking_rate_limit, window=3600)
@@ -113,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = create_templates(settings, app.state.translators)
 
     register_exception_handlers(app)
+    # E para = më e brendshmja: sheh rrugën e gjetur (pas LanguageMiddleware), p.sh. /makinat.
+    app.add_middleware(MetricsMiddleware, metrics=metrics)
     app.add_middleware(SecurityHeadersMiddleware)
     # /en/... -> rrugët e zakonshme me request.state.lang = "en" (shih core/i18n.py)
     app.add_middleware(
@@ -141,6 +153,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(staff_web.router)
     app.include_router(bookings_admin_web.router)
     app.include_router(fleet_admin_web.router)
+    app.include_router(system_web.admin_router)
+    app.include_router(system_web.router)
 
     # Skedarët statikë: të përbashkët + ata të klientit (logo, theme.css). Me `?v=<hash>`
     # (static_url/brand_url në shabllone) ruhen një vit në cache (core/assets.py).
