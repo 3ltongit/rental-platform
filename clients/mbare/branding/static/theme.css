@@ -1,0 +1,30 @@
+/* Mbarë Rent: ngjyrat dhe shkronjat e markës (shih clients/mbare/README.md).
+   Fontet shërbehen nga vetë faqja (pa Google Fonts): s'ka kërkesa te palë të treta. */
+
+@font-face {
+  font-family: "Outfit";
+  src: url("fonts/outfit-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("fonts/manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --color-primary: #0e4d64;      /* blu deti: butonat, lidhjet */
+  --color-on-primary: #ffffff;
+  --color-accent: #f6a04d;       /* portokalli i perëndimit: theksi i kopertinës */
+  --color-bg: #fbf8f3;           /* rërë e çelët */
+  --font-family: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Outfit", "Manrope", system-ui, sans-serif;
+}
+
+/* Titujt me shkronjat e logos. */
+h1, h2, h3, .footer-brand, .stat-value {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}

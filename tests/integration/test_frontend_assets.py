@@ -3,12 +3,13 @@
 import re
 from pathlib import Path
 
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 
 from rental.core.assets import LONG_CACHE, SHORT_CACHE, AssetVersions
 from rental.core.config import Settings
 from rental.core.security import SECURITY_HEADERS
 from rental.core.templates import create_templates
+from rental.main import create_app
 
 
 async def test_versioned_static_files_are_cached_for_a_year(client: AsyncClient) -> None:
@@ -50,3 +51,27 @@ async def test_robots_txt_hides_private_pages_and_points_to_sitemap(client: Asyn
     for line in ("Disallow: /admin", "Disallow: /rezervo/", "Disallow: /en/rezervo/"):
         assert line in text
     assert "Sitemap: http://localhost:8000/sitemap.xml" in text
+
+
+async def test_client_icons_and_share_image_from_branding(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """Ikonat dhe og-image.png te branding/static/ përdoren kur ekzistojnë."""
+    static = tmp_path / "branding" / "static"
+    static.mkdir(parents=True)
+    for name in ("favicon.svg", "apple-touch-icon.png", "og-image.png", "logo.svg", "theme.css"):
+        (static / name).write_bytes(b"x")
+    app = create_app(settings.model_copy(update={"branding_dir": tmp_path / "branding"}))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        html = (await c.get("/privatesia")).text
+    assert re.search(r'<link rel="icon" href="/brand/favicon\.svg\?v=\w+"', html)
+    assert re.search(
+        r'<link rel="apple-touch-icon" href="/brand/apple-touch-icon\.png\?v=\w+"', html
+    )
+    assert re.search(r'property="og:image" content="http://test/brand/og-image\.png\?v=\w+"', html)
+
+
+async def test_default_favicon_without_client_icons(client: AsyncClient) -> None:
+    html = (await client.get("/privatesia")).text
+    assert re.search(r'<link rel="icon" href="/static/img/favicon\.svg\?v=\w+"', html)
+    assert "apple-touch-icon" not in html and "og:image" not in html

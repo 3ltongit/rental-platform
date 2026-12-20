@@ -530,7 +530,8 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
 }
 .cover h1 { color: #fff; text-shadow: 0 2px 30px rgb(0 0 0 / .3); }
 /* Fjalët e theksuara: ngjyra e klientit, e ndriçuar që të dalë mbi qiellin e errët. */
-.cover .accent { color: color-mix(in srgb, var(--color-primary) 40%, #ffe2bd); }
+/* --color-accent (opsionale te theme.css): ngjyra e dytë e markës, p.sh. portokalli. */
+.cover .accent { color: var(--color-accent, color-mix(in srgb, var(--color-primary) 40%, #ffe2bd)); }
 .cover .lead { color: rgb(255 255 255 / .85); }
 
 /* Kërkimi: një shirit i bardhë me dy fusha dhe butonin. */

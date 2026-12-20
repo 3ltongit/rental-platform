@@ -140,7 +140,11 @@ uv run alembic upgrade head
    shfaqet një ilustrim në ngjyrat e `theme.css`; `branding/templates/` për faqe të personalizuara).
    Te `theme.css` mjafton `--color-primary` (dhe opsionalisht `--font-family`). Për një ngjyrë
    të çelët (p.sh. të verdhë) vendos edhe `--color-on-primary: #1b1b1b`, që teksti mbi
-   butonat të lexohet; lidhjet dhe etiketat errësohen vetë (`--primary-ink`).
+   butonat të lexohet; lidhjet dhe etiketat errësohen vetë (`--primary-ink`). Opsionale:
+   `--color-accent` (theksi i titullit të kopertinës), `favicon.svg`, `apple-touch-icon.png`
+   (180×180) dhe `og-image.png` (1200×630, kur lidhja ndahet në rrjete sociale); pa to
+   përdoren ikona e përgjithshme dhe kopertina. Shembull i plotë: `clients/mbare/` (logo,
+   fonte, ngjyra, `env.client` dhe udhëzuesi i markës).
 4. `docker compose up -d`
 5. Superuseri i parë: `docker compose exec app python -m rental.cli create-staff <email> "<emri>" --superuser`
 
