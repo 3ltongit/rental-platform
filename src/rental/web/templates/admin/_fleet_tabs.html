@@ -1,5 +1,5 @@
 <nav class="tabs" aria-label="Flota">
-  {% for key, href, text in [("cars", "/admin/flota", "Makinat"), ("categories", "/admin/flota/kategorite", "Kategoritë"),
+  {% for key, href, text in [("cars", "/admin/flota", "Autoveturat"), ("categories", "/admin/flota/kategorite", "Kategoritë"),
                              ("locations", "/admin/flota/pikat", "Pikat"), ("extras", "/admin/shtesat", "Shtesat")] %}
   <a href="{{ href }}" {% if tab == key %}aria-current="page"{% endif %}>{{ text }}</a>
   {% endfor %}

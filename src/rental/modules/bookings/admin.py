@@ -129,7 +129,7 @@ def _check_handback(booking: Booking, at: datetime, odometer_km: int, what: str)
     """Makina që klienti ka tani kthehet: koha dhe km s'mund të shkojnë mbrapsht."""
     start_at, start_km, _ = _current_leg_start(booking)
     if at < start_at:
-        raise DomainError(f"Koha e {what} nuk mund të jetë para kohës së dorëzimit të makinës.")
+        raise DomainError(f"Koha e {what} nuk mund të jetë para kohës së dorëzimit të autoveturës.")
     if odometer_km < start_km:
         raise DomainError(
             f"Kilometrazhi në {what} ({odometer_km}) nuk mund të jetë më i vogël "
@@ -225,7 +225,7 @@ class BookingAdminService:
                 booking.car_id, picked_up_at, car_since, exclude_id=booking.id
             ):
                 raise ConflictError(
-                    "Makina është e rezervuar nga dikush tjetër para orës së marrjes; "
+                    "Autovetura është e rezervuar nga dikush tjetër para orës së marrjes; "
                     "s'mund të dorëzohet kaq herët."
                 )
             booking.car_period = Range(picked_up_at, booking.car_period.upper, bounds="[)")
@@ -282,7 +282,7 @@ class BookingAdminService:
         at = data.at or now
         _check_not_future(at, now, "ndërrimit")
         if data.car_id == booking.car_id:
-            raise DomainError("Klienti e ka tashmë këtë makinë.")
+            raise DomainError("Klienti e ka tashmë këtë autoveturë.")
         if at >= booking.return_at:
             raise DomainError("Ndërrimi duhet të ndodhë para orës së planifikuar të kthimit.")
         _check_handback(booking, at, data.returned_odometer_km, "ndërrimit")
@@ -292,7 +292,7 @@ class BookingAdminService:
         if not await self.repo.is_car_available(
             car.id, at, booking.return_at, exclude_id=booking.id
         ):
-            raise ConflictError("Makina e re nuk është e lirë deri në kthimin e planifikuar.")
+            raise ConflictError("Autovetura e re nuk është e lirë deri në kthimin e planifikuar.")
 
         old_car = booking.car
         booking.swaps.append(
@@ -319,7 +319,7 @@ class BookingAdminService:
         self._record(
             booking,
             "car_swapped",
-            f"Makina u ndërrua gjatë qerasë ({data.reason}): "
+            f"Autovetura u ndërrua gjatë qerasë ({data.reason}): "
             f"{old_car.brand} {old_car.model} ({old_car.plate}) -> "
             f"{car.brand} {car.model} ({car.plate}). Çmimi nuk ndryshoi.",
         )
@@ -343,7 +343,9 @@ class BookingAdminService:
         if booking.status is S.ACTIVE:
             # Makina është te klienti: marrja ka ndodhur, ndryshohet vetëm kthimi.
             if data.pickup_at != old_pickup:
-                raise DomainError("Makina është marrë: mund të ndryshohet vetëm data e kthimit.")
+                raise DomainError(
+                    "Autovetura është marrë: mund të ndryshohet vetëm data e kthimit."
+                )
             if data.return_at <= now:
                 raise DomainError("Data e re e kthimit duhet të jetë në të ardhmen.")
         elif data.pickup_at < now:
@@ -360,7 +362,7 @@ class BookingAdminService:
             booking.car_id, car_since, data.return_at, exclude_id=booking.id
         )
         if not available:
-            raise ConflictError("Makina nuk është e lirë në datat e reja.")
+            raise ConflictError("Autovetura nuk është e lirë në datat e reja.")
 
         price = calculate_price(
             booking.daily_price,
@@ -392,7 +394,7 @@ class BookingAdminService:
     async def change_car(self, booking_id: int, data: ChangeCarIn, *, now: datetime) -> Booking:
         booking = await self._get_for("change_car", booking_id)
         if data.car_id == booking.car_id:
-            raise DomainError("Rezervimi e ka tashmë këtë makinë.")
+            raise DomainError("Rezervimi e ka tashmë këtë autoveturë.")
         car = await self.fleet.get_car(data.car_id)  # vetëm makina aktive
         check_driver(
             car,
@@ -404,7 +406,7 @@ class BookingAdminService:
             car.id, booking.pickup_at, booking.return_at, exclude_id=booking.id
         )
         if not available:
-            raise ConflictError("Makina e re nuk është e lirë në datat e rezervimit.")
+            raise ConflictError("Autovetura e re nuk është e lirë në datat e rezervimit.")
 
         old_car, old_total = booking.car, booking.total_price
         # Të dyja: car_id përditësohet nga lidhja vetëm në flush.
@@ -432,7 +434,7 @@ class BookingAdminService:
         self._record(
             booking,
             "car_changed",
-            f"Makina u ndërrua: {old_car.brand} {old_car.model} ({old_car.plate}) -> "
+            f"Autovetura u ndërrua: {old_car.brand} {old_car.model} ({old_car.plate}) -> "
             f"{car.brand} {car.model} ({car.plate}), {terms}. "
             f"Totali: {old_total} -> {booking.total_price} {booking.currency}.",
         )

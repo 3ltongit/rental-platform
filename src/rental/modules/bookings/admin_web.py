@@ -272,7 +272,7 @@ ACTIONS: dict[str, tuple[Action, str]] = {
     ),
     "dorezo": (
         lambda s, i, f, tz, now: s.pick_up(i, HandoverIn.model_validate(_handover(f, tz)), now=now),
-        "Makina u dorëzua te klienti.",
+        "Autovetura u dorëzua te klienti.",
     ),
     "kthim": (
         lambda s, i, f, tz, now: s.return_car(
@@ -286,7 +286,7 @@ ACTIONS: dict[str, tuple[Action, str]] = {
             ),
             now=now,
         ),
-        "Makina u kthye. Rezervimi u mbyll.",
+        "Autovetura u kthye. Rezervimi u mbyll.",
     ),
     "datat": (
         lambda s, i, f, tz, now: s.reschedule(
@@ -306,7 +306,7 @@ ACTIONS: dict[str, tuple[Action, str]] = {
             ),
             now=now,
         ),
-        "Makina u ndryshua.",
+        "Autovetura u ndryshua.",
     ),
     "nderro": (
         lambda s, i, f, tz, now: s.swap_car(
@@ -324,7 +324,7 @@ ACTIONS: dict[str, tuple[Action, str]] = {
             ),
             now=now,
         ),
-        "Makina u ndërrua.",
+        "Autovetura u ndërrua.",
     ),
     "shenime": (
         lambda s, i, f, tz, now: s.update_notes(i, f.get("internal_notes", "").strip() or None),
@@ -336,9 +336,9 @@ FIELD_LABELS = {
     "reason": "Arsyeja",
     "odometer_km": "Kilometrazhi",
     "fuel_level": "Karburanti",
-    "returned_odometer_km": "Kilometrazhi i makinës që kthehet",
-    "returned_fuel_level": "Karburanti i makinës që kthehet",
-    "car_id": "Makina",
+    "returned_odometer_km": "Kilometrazhi i autoveturës që kthehet",
+    "returned_fuel_level": "Karburanti i autoveturës që kthehet",
+    "car_id": "Autovetura",
     "pickup_at": "Marrja",
     "return_at": "Kthimi",
     "at": "Koha",

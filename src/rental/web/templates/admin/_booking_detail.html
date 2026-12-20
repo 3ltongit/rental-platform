@@ -59,9 +59,9 @@
       </section>
 
       <section class="card panel">
-        <h2>Makina</h2>
+        <h2>Autovetura</h2>
         <dl class="kv">
-          <dt>Makina</dt><dd>{{ b.car.brand }} {{ b.car.model }} · <strong>{{ b.car.plate }}</strong></dd>
+          <dt>Autovetura</dt><dd>{{ b.car.brand }} {{ b.car.model }} · <strong>{{ b.car.plate }}</strong></dd>
           {% if b.picked_up_at %}<dt>Dorëzuar</dt><dd>{{ b.picked_up_at | local }} · {{ b.pickup_odometer_km }} km · karburanti {{ b.pickup_fuel_level }}%</dd>{% endif %}
           {% for s in b.swaps %}<dt>Ndërruar</dt><dd>{{ s.swapped_at | local }}: {{ s.reason }} (kthyer {{ s.from_odometer_km }} km, {{ s.from_fuel_level }}%)</dd>{% endfor %}
           {% if b.returned_at %}<dt>Kthyer</dt><dd>{{ b.returned_at | local }} · {{ b.return_odometer_km }} km · karburanti {{ b.return_fuel_level }}%</dd>{% endif %}
@@ -127,7 +127,7 @@
 
       {% if can.pick_up %}
       <form class="card panel" hx-post="/admin/rezervimet/{{ b.id }}/dorezo" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
-        <h2>Dorëzo makinën</h2>
+        <h2>Dorëzo autoveturën</h2>
         <label>Kilometrazhi <input type="number" name="odometer_km" min="0" value="{{ b.car.odometer_km or '' }}" required></label>
         <label>Karburanti (%) <input type="number" name="fuel_level" min="0" max="100" value="100" required></label>
         <label>Koha <input type="datetime-local" name="at" value="{{ now_input }}"></label>
@@ -165,39 +165,39 @@
 
       {% if can.change_car %}
       <details class="card panel action">
-        <summary>Ndrysho makinën</summary>
+        <summary>Ndrysho autoveturën</summary>
       <form hx-post="/admin/rezervimet/{{ b.id }}/makina" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
         {% if candidates %}
-        <label>Makina e re
+        <label>Autovetura e re
           <select name="car_id" required>
             {% for c in candidates %}<option value="{{ c.id }}">{{ c.brand }} {{ c.model }} · {{ c.plate }} · {{ c.daily_price }} {{ cur }}/ditë</option>{% endfor %}
           </select>
         </label>
         <label class="check"><input type="checkbox" name="keep_price"> Mbaj çmimin aktual (upgrade falas)</label>
-        <button type="submit">Ndrysho makinën</button>
-        {% else %}<p class="muted">Asnjë makinë tjetër e lirë në këto data.</p>{% endif %}
+        <button type="submit">Ndrysho autoveturën</button>
+        {% else %}<p class="muted">Asnjë autoveturë tjetër e lirë në këto data.</p>{% endif %}
       </form>
       </details>
       {% endif %}
 
       {% if can.swap_car %}
       <details class="card panel action">
-        <summary>Ndërro makinën (gjatë qerasë)</summary>
+        <summary>Ndërro autoveturën (gjatë qerasë)</summary>
       <form hx-post="/admin/rezervimet/{{ b.id }}/nderro" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button">
         {% if candidates %}
         <label>Arsyeja <input name="reason" required minlength="2" placeholder="p.sh. Defekt motori"></label>
-        <label>Km e makinës që kthehet <input type="number" name="returned_odometer_km" min="0" required></label>
+        <label>Km e autoveturës që kthehet <input type="number" name="returned_odometer_km" min="0" required></label>
         <label>Karburanti i saj (%) <input type="number" name="returned_fuel_level" min="0" max="100" required></label>
-        <label>Makina e re
+        <label>Autovetura e re
           <select name="car_id" required>
             {% for c in candidates %}<option value="{{ c.id }}">{{ c.brand }} {{ c.model }} · {{ c.plate }}</option>{% endfor %}
           </select>
         </label>
-        <label>Km e makinës së re <input type="number" name="odometer_km" min="0" required></label>
+        <label>Km e autoveturës së re <input type="number" name="odometer_km" min="0" required></label>
         <label>Karburanti i saj (%) <input type="number" name="fuel_level" min="0" max="100" value="100" required></label>
         <label>Koha <input type="datetime-local" name="at" value="{{ now_input }}"></label>
-        <button type="submit">Ndërro makinën</button>
-        {% else %}<p class="muted">Asnjë makinë tjetër e lirë deri në kthim.</p>{% endif %}
+        <button type="submit">Ndërro autoveturën</button>
+        {% else %}<p class="muted">Asnjë autoveturë tjetër e lirë deri në kthim.</p>{% endif %}
       </form>
       </details>
       {% endif %}
@@ -206,7 +206,7 @@
       <details class="card panel action danger">
         <summary>Anulo</summary>
       <form hx-post="/admin/rezervimet/{{ b.id }}/anulo" hx-target="#booking-detail" hx-swap="outerHTML" hx-disabled-elt="find button"
-            hx-confirm="Ta anuloj rezervimin {{ b.reference }}? Makina lirohet për të tjerët.">
+            hx-confirm="Ta anuloj rezervimin {{ b.reference }}? Autovetura lirohet për të tjerët.">
         <label>Arsyeja <input name="reason" required minlength="2" placeholder="p.sh. Klienti anuloi me telefon"></label>
         <button type="submit" class="button-danger">Anulo rezervimin</button>
       </form>

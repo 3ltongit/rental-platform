@@ -164,11 +164,11 @@ async def test_full_flow_from_panel_records_staff_name(
     picked = await panel.post(
         f"{base}/dorezo", data={"odometer_km": "10000", "fuel_level": "100"}, headers=headers
     )
-    assert "Makina u dorëzua" in picked.text
+    assert "Autovetura u dorëzua" in picked.text
     returned = await panel.post(
         f"{base}/kthim", data={"odometer_km": "10300", "fuel_level": "100"}, headers=headers
     )
-    assert "Makina u kthye" in returned.text
+    assert "Autovetura u kthye" in returned.text
 
     detail = ok(await api.get(f"/api/v1/bookings/{booking['id']}"))
     assert detail["status"] == "completed"
