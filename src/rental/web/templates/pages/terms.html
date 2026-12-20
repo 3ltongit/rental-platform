@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import content as c with context %}
+{% block title %}{{ c.title }} · {{ company_name }}{% endblock %}
+{% block description %}{{ c.intro }}{% endblock %}
+{% block content %}
+{# Klienti e zëvendëson tekstin me branding/templates/pages/terms.<gjuha>.html. #}
+<article class="legal card">
+  <h1>{{ c.title }}</h1>
+  <p class="muted">{{ c.updated }}</p>
+  <p>{{ c.intro }}</p>
+  {{ c.body }}
+</article>
+{% endblock %}

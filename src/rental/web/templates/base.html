@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="{{ brand_url('theme.css') }}">
   {# htmx 2.0.4, i shërbyer nga vetë aplikacioni: pa varësi nga CDN-të e jashtme. #}
   <script src="{{ static_url('js/htmx.min.js') }}" defer></script>
+  <script src="{{ static_url('js/site.js') }}" defer></script>
   {# Edhe përgjigjet 4xx shfaqen: përmbajnë formularin me mesazhet e gabimit. #}
   <meta name="htmx-config" content='{"responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "4..", "swap": true, "error": false}, {"code": "...", "swap": false, "error": true}]}'>
 </head>
@@ -36,8 +37,14 @@
   <a class="skip-link" href="#main">{{ _("Kalo te përmbajtja") }}</a>
   <header class="site-header">
     <a class="logo" href="{{ url('/') }}"><img src="{{ brand_url('logo.svg') }}" alt="{{ company_name }}" height="40"></a>
-    <nav aria-label="{{ _('Kryesore') }}">
-      <a href="{{ url('/makinat') }}" {% if request.url.path.startswith("/makinat") %}aria-current="page"{% endif %}>{{ _("Autoveturat") }}</a>
+    {% set path = request.url.path %}
+    {# Lidhjet kryesore; në telefon hapen me butonin "Menuja" (pa JavaScript mbeten të dukshme). #}
+    <nav id="site-nav" class="site-nav" aria-label="{{ _('Kryesore') }}">
+      <a href="{{ url('/makinat') }}" {% if path.startswith("/makinat") %}aria-current="page"{% endif %}>{{ _("Autoveturat") }}</a>
+      <a href="{{ url('/pyetje-te-shpeshta') }}" {% if path == "/pyetje-te-shpeshta" %}aria-current="page"{% endif %}>{{ _("Pyetje të shpeshta") }}</a>
+      <a href="{{ url('/kontakt') }}" {% if path == "/kontakt" %}aria-current="page"{% endif %}>{{ _("Kontakt") }}</a>
+    </nav>
+    <div class="header-actions">
       {% if contact.phone %}<a class="header-phone" href="{{ contact.phone_href }}" aria-label="{{ contact.phone }}">{{ icon("phone") }} <span class="phone-text">{{ contact.phone }}</span></a>{% endif %}
       {% set langs = lang_urls() %}
       {% if langs | length > 1 %}
@@ -45,40 +52,61 @@
         {% for l in langs %}<a href="{{ l.href }}" hreflang="{{ l.lang }}" lang="{{ l.lang }}" {% if l.current %}aria-current="true"{% endif %}>{{ l.lang | upper }}</a>{% endfor %}
       </span>
       {% endif %}
-    </nav>
+      <button type="button" class="menu-toggle" aria-controls="site-nav" aria-expanded="false" hidden>
+        <span class="menu-open">{{ icon("menu") }}</span><span class="menu-close">{{ icon("close") }}</span>
+        <span class="visually-hidden">{{ _("Menuja") }}</span>
+      </button>
+    </div>
   </header>
   <main id="main">{% block content %}{% endblock %}</main>
 
+  {% set hours = opening_hours.get(current_lang()) %}
   <footer class="site-footer">
     <div class="footer-grid">
-      <div>
-        <p class="footer-brand">{{ company_name }}</p>
-        <p class="muted">{{ _(tagline) }}</p>
+      <div class="footer-about">
+        <a class="footer-logo" href="{{ url('/') }}">
+          {% if logo_white_url %}<img src="{{ logo_white_url }}" alt="{{ company_name }}" height="40">{% else %}<span class="footer-brand">{{ company_name }}</span>{% endif %}
+        </a>
+        <p>{{ _(tagline) }}</p>
+        {% if social_links %}
+        <ul class="social-links" aria-label="{{ _('Rrjetet sociale') }}">
+          {% for s in social_links %}<li><a href="{{ s.url }}" target="_blank" rel="noopener" aria-label="{{ s.name }}">{{ icon(s.key) }}</a></li>{% endfor %}
+        </ul>
+        {% endif %}
       </div>
-      <div>
+      <nav aria-label="{{ _('Faqja') }}">
         <p class="footer-title">{{ _("Faqja") }}</p>
         <ul>
-          <li><a href="{{ url('/') }}">{{ _("Kreu") }}</a></li>
           <li><a href="{{ url('/makinat') }}">{{ _("Të gjitha autoveturat") }}</a></li>
+          <li><a href="{{ url('/pyetje-te-shpeshta') }}">{{ _("Pyetje të shpeshta") }}</a></li>
+          <li><a href="{{ url('/kontakt') }}">{{ _("Kontakt") }}</a></li>
         </ul>
-      </div>
-      {% if contact.phone or contact.email or contact.address or contact.whatsapp %}
+      </nav>
+      <nav aria-label="{{ _('Informacion') }}">
+        <p class="footer-title">{{ _("Informacion") }}</p>
+        <ul>
+          <li><a href="{{ url('/kushtet-e-qerase') }}">{{ _("Kushtet e qerasë") }}</a></li>
+          <li><a href="{{ url('/privatesia') }}">{{ _("Politika e privatësisë") }}</a></li>
+          {% if consent_enabled %}<li><button type="button" class="link-button" data-consent-open>{{ _("Preferencat e cookies") }}</button></li>{% endif %}
+        </ul>
+      </nav>
+      {% if contact.phone or contact.email or contact.address or contact.whatsapp or hours %}
       <div>
         <p class="footer-title">{{ _("Na kontaktoni") }}</p>
-        <ul>
-          {% if contact.phone %}<li><a href="{{ contact.phone_href }}">{{ contact.phone }}</a></li>{% endif %}
-          {% if contact.whatsapp %}<li><a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a></li>{% endif %}
-          {% if contact.email %}<li><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>{% endif %}
-          {% if contact.address %}<li class="muted">{{ contact.address }}</li>{% endif %}
+        <ul class="footer-contact">
+          {% if contact.phone %}<li>{{ icon("phone") }}<a href="{{ contact.phone_href }}">{{ contact.phone }}</a></li>{% endif %}
+          {% if contact.whatsapp %}<li>{{ icon("whatsapp") }}<a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a></li>{% endif %}
+          {% if contact.email %}<li>{{ icon("mail") }}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>{% endif %}
+          {% if contact.address %}<li>{{ icon("pin") }}<span>{{ contact.address }}</span></li>{% endif %}
+          {% if hours %}<li>{{ icon("clock") }}<span>{{ hours }}</span></li>{% endif %}
         </ul>
       </div>
       {% endif %}
     </div>
-    <p class="footer-bottom muted">
-      © {{ now_year() }} {{ company_name }}
-      · <a href="{{ url('/privatesia') }}">{{ _("Politika e privatësisë") }}</a>
-      {% if consent_enabled %}· <button type="button" class="link-button" data-consent-open>{{ _("Preferencat e cookies") }}</button>{% endif %}
-    </p>
+    <div class="footer-bottom">
+      <p>© {{ now_year() }} {{ legal_name or company_name }}</p>
+      <p>{{ _("Rezervoni online, paguani në marrje.") }}</p>
+    </div>
   </footer>
 
   {% if contact.whatsapp %}

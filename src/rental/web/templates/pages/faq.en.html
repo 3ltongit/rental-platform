@@ -1,0 +1,49 @@
+{#- Frequently asked questions (English). Answers follow the configuration. -#}
+{% set title = "Frequently asked questions" %}
+{% set intro = "Everything you need to know before booking a car." %}
+
+{% set documents %}A valid driving licence and an ID document (identity card or passport). The
+minimum age and years of driving experience depend on the car: you can see them on its page
+before booking.{% endset %}
+
+{% set payment %}No. Book without a card and pay when you pick up the car. A deposit is also
+taken at pick-up and returned when the car comes back in good condition.{% endset %}
+
+{% set price %}The daily price for the number of days, the pick-up location fee (if any) and
+the extras you choose. You see the total before booking.{% if discount.active %} For rentals of
+{{ discount.min_days }} days or more, a {{ discount.percent }}% discount is applied
+automatically.{% endif %}{% endset %}
+
+{% set confirmation %}After booking you receive an email with your reference. Our staff confirm
+the booking and let you know by email.{% if rental_rules.pending_expiry_hours %} Bookings not
+confirmed within {{ rental_rules.pending_expiry_hours }} hours are cancelled automatically and
+the car is released.{% endif %}{% endset %}
+
+{% set pickup %}At our locations, including the airport: choose one in the booking form. To
+pick up somewhere else, <a href="{{ url('/kontakt') }}">contact us</a>.{% endset %}
+
+{% set changes %}Contact us with your booking reference{% if contact.phone %} on
+<a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}{% if contact.whatsapp %}
+or on WhatsApp{% endif %}. As you pay at pick-up, there is nothing to refund.{% endset %}
+
+{% set fuel %}The fuel level is recorded when you pick up the car. Return it at the same level;
+otherwise the missing fuel is charged at that car's refuelling price.{% endset %}
+
+{% set km %}It depends on the car: the daily limit (if any) and the price per extra km are shown
+on its page before booking.{% endset %}
+
+{% set late %}There is a 59-minute grace period. After that, each started day of delay is
+charged at the car's daily price. If you know you will be late, let us know as soon as
+possible.{% endset %}
+
+{% set faqs = [
+  ("What documents do I need?", documents),
+  ("Do I have to pay online?", payment),
+  ("What does the price include?", price),
+  ("How is my booking confirmed?", confirmation),
+  ("Where can I pick up the car?", pickup),
+  ("How do I change or cancel my booking?", changes),
+  ("What about fuel?", fuel),
+  ("Is there a mileage limit?", km),
+  ("What happens if I return the car late?", late),
+] %}

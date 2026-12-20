@@ -226,6 +226,23 @@ docker compose exec app python -m rental.cli anonymize --dry-run
 docker compose exec app python -m rental.cli anonymize            # --days N për afat tjetër
 ```
 
+## Koka, fundi dhe faqet informuese
+
+- **Koka:** Autoveturat, Pyetje të shpeshta, Kontakt, telefoni dhe gjuha; në telefon lidhjet
+  hapen me butonin e menysë (`static/js/site.js`; pa JavaScript mbeten të dukshme).
+- **Fundi:** logoja e bardhë (`branding/static/logo-white.svg`, përndryshe emri), slogani,
+  rrjetet sociale, lidhjet, kontaktet me orarin dhe emri ligjor.
+- **Faqet:** `/kontakt` (kontaktet, orari dhe pikat e marrjes nga paneli),
+  `/pyetje-te-shpeshta` (me të dhëna të strukturuara FAQPage) dhe `/kushtet-e-qerase`.
+  Tekstet e pyetjeve dhe të kushteve ndjekin konfigurimin (zbritja, afati i konfirmimit,
+  kufijtë e rezervimit) dhe janë te `web/templates/pages/<faqja>.<gjuha>.html`; një klient i
+  zëvendëson me `branding/templates/pages/...`. Kushtet janë shabllon i përgjithshëm:
+  **kontrollojini me klientin dhe një jurist**.
+- **Konfigurimi:** `RENTAL_OPENING_HOURS` (+ `_EN`) dhe `RENTAL_SOCIAL_FACEBOOK`,
+  `_INSTAGRAM`, `_TIKTOK`, `_YOUTUBE` (lidhje `https://`; bosh = s'shfaqet).
+- Faqja kryesore ka të dhënat e biznesit për motorët e kërkimit (schema.org `AutoRental`):
+  emri, logoja, kontaktet dhe rrjetet sociale.
+
 ## Politika e privatësisë dhe cookies
 
 - **`/privatesia`** (dhe `/en/privatesia`), me lidhje në fund të çdo faqeje dhe te formulari i

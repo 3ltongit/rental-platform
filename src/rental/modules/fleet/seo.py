@@ -8,6 +8,7 @@ from fastapi.responses import PlainTextResponse, Response
 from rental.core.config import Settings
 from rental.core.i18n import localized_path
 from rental.modules.fleet.deps import FleetServiceDep
+from rental.modules.pages.web import PAGE_PATHS
 
 router = APIRouter(tags=["web"], include_in_schema=False)
 
@@ -41,6 +42,7 @@ async def sitemap(request: Request, fleet: FleetServiceDep) -> Response:
     pages = [
         "/",
         "/makinat",
+        *PAGE_PATHS,
         "/privatesia",
         *(f"/makinat/{car.slug}" for car in await fleet.list_cars()),
     ]
