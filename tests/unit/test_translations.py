@@ -25,7 +25,7 @@ PUBLIC_PYTHON = [
 # Etiketat e historisë shfaqen vetëm në panel (shqip).
 ADMIN_ONLY_LABELS = {
     "created", "confirmed", "cancelled", "expired", "picked_up", "returned", "rescheduled",
-    "car_changed", "car_swapped", "notes_updated", "claimed", "released", "assigned",
+    "car_changed", "car_swapped", "notes_updated", "claimed", "released", "assigned", "anonymized",
 }  # fmt: skip
 
 

@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     # Rezervime të reja nga e njëjta IP brenda një ore (0 = pa kufi). Kundër botëve që
     # bllokojnë flotën me rezervime pending.
     booking_rate_limit: int = Field(default=10, ge=0)
+    # Të dhënat personale të klientit/shoferit anonimizohen kaq ditë pas përfundimit të
+    # qerasë (kthimi ose anulimi). 0 = asnjëherë. Shih bookings/retention.py dhe README.
+    data_retention_days: int = Field(default=0, ge=0)
 
     # Adresa publike e faqes (për lidhjet në emaile), p.sh. "https://www.autoalba.al".
     site_url: str = "http://localhost:8000"

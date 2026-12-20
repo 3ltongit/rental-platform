@@ -4,6 +4,8 @@
     python -m rental.cli create-staff arta@kompania.al "Arta Hoxha"
     python -m rental.cli set-password arta@kompania.al
     python -m rental.cli make-superuser arta@kompania.al
+    python -m rental.cli anonymize --dry-run   # sa rezervime/klientë kanë kaluar afatin
+    python -m rental.cli anonymize             # anonimizoji tani (pa pritur detyrën ditore)
 
 Në Docker:  docker compose exec app python -m rental.cli create-staff ...
 Fjalëkalimi kërkohet në mënyrë interaktive (nuk shfaqet dhe s'mbetet në historinë
@@ -14,10 +16,12 @@ import argparse
 import asyncio
 import getpass
 import sys
+from datetime import UTC, datetime, timedelta
 
 from rental.core.config import get_settings
 from rental.core.database import create_engine, create_sessionmaker
 from rental.core.exceptions import DomainError
+from rental.modules.bookings import retention
 from rental.modules.staff.repository import StaffRepository
 from rental.modules.staff.service import StaffService
 
@@ -31,7 +35,33 @@ def _read_password(from_stdin: bool) -> str:
     return password
 
 
+async def _anonymize(args: argparse.Namespace) -> None:
+    settings = get_settings()
+    days = args.days if args.days is not None else settings.data_retention_days
+    if days <= 0:
+        raise DomainError("Afati s'është vendosur: RENTAL_DATA_RETENTION_DAYS ose --days.")
+    engine = create_engine(settings.database_url)
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(days=days)
+    try:
+        async with create_sessionmaker(engine)() as session, session.begin():
+            if args.dry_run:
+                due = await retention.count_due(session, cutoff)
+                print(
+                    f"Para {cutoff:%Y-%m-%d} ({days} ditë): {due.bookings} rezervime dhe "
+                    f"të paktën {due.customers} klientë do të anonimizoheshin."
+                )
+            else:
+                done = await retention.anonymize_before(session, cutoff, now)
+                print(f"U anonimizuan {done.bookings} rezervime dhe {done.customers} klientë.")
+    finally:
+        await engine.dispose()
+
+
 async def _run(args: argparse.Namespace) -> None:
+    if args.command == "anonymize":
+        await _anonymize(args)
+        return
     engine = create_engine(get_settings().database_url)
     try:
         async with create_sessionmaker(engine)() as session, session.begin():
@@ -74,6 +104,13 @@ def build_parser() -> argparse.ArgumentParser:
     reset.add_argument("email")
     promote = commands.add_parser("make-superuser", help="bëje superuser një llogari ekzistuese")
     promote.add_argument("email")
+    anonymize = commands.add_parser(
+        "anonymize", help="fshi të dhënat personale të rezervimeve që kanë kaluar afatin"
+    )
+    anonymize.add_argument("--dry-run", action="store_true", help="vetëm numëro, mos ndrysho asgjë")
+    anonymize.add_argument(
+        "--days", type=int, help="afati në ditë (parazgjedhje: RENTAL_DATA_RETENTION_DAYS)"
+    )
     for sub in (create, reset):
         sub.add_argument(
             "--password-stdin", action="store_true", help="lexo fjalëkalimin nga stdin"
