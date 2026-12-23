@@ -1,15 +1,16 @@
-{#- General template. Have it reviewed by a lawyer before use and, if needed, replace it with
-    branding/templates/privacy/policy.en.html for this client. -#}
+{#- General template that follows the configuration and how the system works (booking,
+    bookings/retention.py, core/ratelimit.py). Have it reviewed by a lawyer before use and, if
+    needed, replace it with branding/templates/privacy/policy.en.html for this client. -#}
 {%- set days = privacy.retention_days -%}
 {%- macro period(n) -%}
 {%- if n % 365 == 0 %}{{ n // 365 }} year{{ "" if n == 365 else "s" }}{% else %}{{ n }} days{% endif -%}
 {%- endmacro -%}
 <h1>Privacy policy</h1>
-<p class="muted">Last updated: 20 December 2026</p>
+<p class="muted">Last updated: 23 December 2026</p>
 
 <p>This policy explains which personal data <strong>{{ privacy.controller }}</strong> (“we”)
-collects when you use this website and book a car, why we collect it, how long we keep it and
-what your rights are.</p>
+collects when you use this website and book a car, why we collect it, who we share it with, how
+long we keep it and what your rights are.</p>
 
 <h2>1. Who processes your data</h2>
 <p>The data controller is {{ privacy.controller }}{% if contact.address %}, {{ contact.address }}{% endif %}.
@@ -20,44 +21,62 @@ what your rights are.</p>
 
 <h2>2. What data we collect</h2>
 <ul>
-  <li><strong>Contact:</strong> name, email address and phone number.</li>
-  <li><strong>Driver:</strong> date of birth, driving licence number and issue date, to check
-    the age and driving experience required for the rental.</li>
-  <li><strong>Booking:</strong> the car, dates, pick-up and drop-off locations, extras, flight
-    number and any notes you write to us (optional).</li>
-  <li><strong>During the rental:</strong> mileage, fuel level and charges at pick-up and return.</li>
+  <li><strong>Contact details:</strong> your name, email address, phone number and the language
+    in which we send you emails.</li>
+  <li><strong>Driver details:</strong> name, date of birth, driving licence number and issue
+    date (and the issuing country, if you give it to us), to check the age and licence history
+    that the car requires.</li>
+  <li><strong>Booking details:</strong> the reference, car, dates and times, pick-up and return
+    locations, extras, price, flight number and any notes you write to us (the last two are
+    optional).</li>
+  <li><strong>During the rental:</strong> pick-up and return times, mileage, fuel level, any car
+    replacement and the charges on return.</li>
+  <li><strong>Booking history:</strong> the emails we send you about the booking, the actions of
+    our staff (e.g. confirmation, change of dates) and staff’s internal notes.</li>
   <li><strong>Technical data:</strong> your IP address, used for the security of the website and
-    to limit automated (spam) bookings. It is not stored with your booking; the server’s
-    technical logs are deleted automatically after a short time.</li>
+    to limit automated (spam) bookings. For this purpose it is kept only in the server’s memory
+    for one hour and is not stored with your booking. The server’s technical logs are deleted
+    automatically after a short time.</li>
 </ul>
-<p>Please do not send us sensitive data (e.g. health data) in the notes: we do not need it.</p>
+<p>If you give us the details of another driver, please make sure they are aware of it. Please
+do not send us sensitive data (e.g. health data) in the notes: we do not need it.</p>
 
 <h2>3. Why we use it and on what basis</h2>
 <ul>
   <li><strong>For your booking and rental contract</strong> (performance of a contract):
-    recording and confirming the booking, status emails, checking the licence, handing over and
-    returning the car.</li>
+    recording and confirming the booking, emails about its status (received, confirmed,
+    cancelled), checking the driver’s age and licence, handing over and returning the car, and
+    calculating charges.</li>
   <li><strong>For legal obligations:</strong> accounting and tax, and requests from authorities
     where the law requires it.</li>
-  <li><strong>For our legitimate interests:</strong> website security, preventing abuse and
-    defending our rights in case of a dispute.</li>
+  <li><strong>For our legitimate interests:</strong> website security, preventing abuse,
+    refusing service to customers who have breached our terms (section 5) and defending our
+    rights in case of a dispute.</li>
 </ul>
-<p>We do not sell your data and we do not send you advertising emails.</p>
+<p>We do not sell your data, we do not send you advertising emails and we do not make automated
+decisions about you: every booking is reviewed and confirmed by our staff.</p>
 
 <h2>4. Who receives your data</h2>
-<p>Only our staff, with personal accounts, can see bookings. We use providers that process
-data on our behalf and on our instructions: the <strong>hosting provider</strong> of the
-website and the <strong>email provider</strong> that sends booking notifications. Payment is
-made when you pick up the car; the website does not collect card details. Data is disclosed to
-authorities only when the law requires it.</p>
+<ul>
+  <li><strong>Our staff:</strong> only employees with personal accounts can see bookings. Staff
+    are notified by email when a new booking arrives.</li>
+  <li><strong>Our providers:</strong> the <strong>hosting provider</strong> of the website and
+    the <strong>email provider</strong> that sends notifications. They process data on our behalf
+    and on our instructions.</li>
+  {% if contact.whatsapp %}<li><strong>WhatsApp:</strong> if you message us on WhatsApp, the
+    conversation goes through that service and is also processed under its terms.</li>{% endif %}
+  <li><strong>Authorities:</strong> only when the law requires it.</li>
+</ul>
+<p>Payment is made when you pick up the car; the website does not collect card details.</p>
 
 <h2>5. How long we keep it</h2>
 {% if days %}
-<p>Data that identifies you (name, contact details, driver details and notes) is deleted
+<p>Data that identifies you (name, contact details, driver details, notes and emails) is deleted
 automatically
 <strong>{{ period(days) }}</strong>
-after the rental ends or is cancelled. Only data without your name (dates, car, price) is
-kept, for accounting and statistics.</p>
+after the rental ends (when the car is returned) or the booking is cancelled. Only data without
+your name (dates, car, price) is kept, for accounting and statistics. Your customer profile is
+deleted once no booking with your data remains.</p>
 {% if privacy.blacklist_days %}
 <p>Exception: if we have refused service to a customer because of a breach (e.g. damage to a
 car or non-payment), we keep their name, email address and the reason for up to
@@ -68,11 +87,13 @@ legitimate interests. After that, this data is deleted too.</p>
 <p>We keep data for as long as it is needed for the booking and as our legal obligations
 (e.g. accounting) require, then we delete or anonymise it.</p>
 {% endif %}
-<p>System backups are deleted automatically after a few weeks.</p>
+<p>Open bookings (pending, confirmed or in progress) are never deleted. System backups are
+deleted automatically after a few weeks.</p>
 
 <h2>6. Security</h2>
 <p>The website uses an encrypted connection (HTTPS). Access to bookings requires a personal
-staff account with a strong password, and off-site backups are stored encrypted.</p>
+staff account with a strong password, every action on a booking is recorded in its history, and
+off-site backups are stored encrypted.</p>
 
 <h2 id="cookies">7. Cookies</h2>
 <p>Cookies are small files that a website stores in your browser.</p>
@@ -93,16 +114,18 @@ staff account with a strong password, and off-site backups are stored encrypted.
 
 <h2>8. Your rights</h2>
 <p>You have the right to request <strong>access</strong> to your data, its
-<strong>rectification</strong> or <strong>erasure</strong>, the <strong>restriction</strong> of
-processing, to <strong>object</strong> to processing based on legitimate interests and to receive
-your data in a machine-readable format (<strong>portability</strong>). Where processing is based on
-consent, you can withdraw it at any time. We may keep some data where the law requires it
-(e.g. accounting).</p>
-<p>We reply within 30 days. If you believe your rights have been infringed, you can lodge a
+<strong>rectification</strong> or <strong>erasure</strong>, and the <strong>restriction</strong> of
+processing. You also have the right to <strong>object</strong> to processing based on legitimate
+interests and to receive your data in a machine-readable format (<strong>portability</strong>).
+Where processing is based on consent, you can withdraw it at any time. We may keep some data where
+the law requires it (e.g. accounting).</p>
+<p>To exercise these rights, contact us (section 1), preferably from the email address you
+booked with and quoting your booking reference: this lets us verify that the request comes from
+you. We reply within 30 days. If you believe your rights have been infringed, you can lodge a
 complaint with the Albanian Information and Data Protection Commissioner
 (<a href="https://www.idp.al" target="_blank" rel="noopener">idp.al</a>) or, if you live in the
 EU, with the supervisory authority of your country.</p>
 
 <h2>9. Changes</h2>
-<p>If we change this policy, the date at the top is updated. We will announce significant
-changes on the website.</p>
+<p>If we change this policy, we update the date at the top. We will announce significant changes
+on the website.</p>

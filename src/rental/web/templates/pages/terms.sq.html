@@ -1,44 +1,94 @@
-{#- Kushtet e qerasë (shqip). Shabllon i përgjithshëm që ndjek konfigurimin: kontrollojeni me
-    një jurist dhe, nëse duhet, zëvendësojeni me branding/templates/pages/terms.sq.html. -#}
+{#- Kushtet e qerasë (shqip). Shabllon i përgjithshëm që ndjek konfigurimin dhe mënyrën si
+    punon sistemi (bookings/pricing.py, service.py, admin.py): kontrollojeni me një jurist dhe,
+    nëse duhet, zëvendësojeni me branding/templates/pages/terms.sq.html. -#}
 {% set title = "Kushtet e qerasë" %}
-{% set updated = "Përditësuar më 20 dhjetor 2026" %}
-{% set intro = "Këto kushte vlejnë për çdo rezervim te " ~ company_name ~ ". Para marrjes së autoveturës nënshkruhet edhe kontrata e qerasë." %}
+{% set updated = "Përditësuar më 23 dhjetor 2026" %}
+{% set intro = "Këto kushte vlejnë për çdo rezervim te " ~ company_name ~ ", qoftë online, me telefon ose në zyrë. Para marrjes së autoveturës nënshkruhet edhe kontrata e qerasë." %}
 {% set body %}
-<h2>1. Rezervimi dhe konfirmimi</h2>
-<ul>
-  <li>Rezervimi online është kërkesë: bëhet i vlefshëm pasi stafi e konfirmon me email.</li>
-  {% if rental_rules.pending_expiry_hours %}<li>Rezervimet që s'konfirmohen brenda {{ rental_rules.pending_expiry_hours }} orësh anulohen vetë.</li>{% endif %}
-  <li>Online pranohen qera deri në {{ rental_rules.max_rental_days }} ditë dhe deri në {{ rental_rules.max_advance_days }} ditë përpara; për më shumë kontaktoni zyrën.</li>
-</ul>
+<h2>1. Si funksionon rezervimi</h2>
+<ol>
+  <li>Zgjidhni datat dhe orët, autoveturën, pikën e marrjes dhe të kthimit, si dhe shërbimet
+    shtesë. Çmimi total shfaqet para se ta dërgoni rezervimin.</li>
+  <li>Pas dërgimit merrni një email me referencën e rezervimit. Ruajeni: ju duhet për çdo
+    pyetje ose ndryshim.</li>
+  <li>Rezervimi online është kërkesë. Ai bëhet i vlefshëm kur stafi ynë e konfirmon dhe ju
+    njofton me email.{% if rental_rules.pending_expiry_hours %} Nëse nuk konfirmohet
+    brenda {{ rental_rules.pending_expiry_hours }} orësh, anulohet automatikisht, autovetura lirohet dhe
+    ju njoftojmë me email.{% endif %}</li>
+  <li>Në orën e caktuar e merrni autoveturën, paguani dhe lini depozitën (pikat 3 dhe 4).</li>
+</ol>
+<p>Online pranohen qera deri në {{ rental_rules.max_rental_days }} ditë dhe deri në
+{{ rental_rules.max_advance_days }} ditë përpara. Për qera më të gjata ose më të largëta në kohë,
+kontaktoni zyrën.</p>
 
 <h2>2. Shoferi dhe dokumentet</h2>
 <ul>
-  <li>Shoferi duhet të ketë patentë të vlefshme dhe dokument identifikimi.</li>
-  <li>Mosha minimale dhe vjetërsia e patentës caktohen për çdo autoveturë dhe shihen te faqja e saj; kontrollohen në rezervim dhe në marrje.</li>
+  <li>Shoferi duhet të ketë patentë të vlefshme dhe një dokument identifikimi (kartë identiteti
+    ose pasaportë). Dokumentet i paraqet në marrjen e autoveturës.</li>
+  <li>Mosha minimale dhe vjetërsia e patentës caktohen për çdo autoveturë dhe shihen te faqja e
+    saj. Ato llogariten në datën e marrjes dhe kontrollohen në rezervim dhe në marrje. Nëse
+    kushtet nuk plotësohen, autovetura nuk mund të dorëzohet.</li>
 </ul>
 
 <h2>3. Çmimi dhe pagesa</h2>
 <ul>
-  <li>Çmimi përfshin qeranë ditore, tarifën e pikës së marrjes (nëse ka) dhe shërbimet shtesë të zgjedhura. Totali shihet para rezervimit dhe mbetet i njëjtë për datat e rezervuara.</li>
-  {% if discount.active %}<li>Për qera {{ discount.min_days }} ditë e lart zbatohet zbritja {{ discount.percent }}%.</li>{% endif %}
-  <li>Pagesa bëhet në marrjen e autoveturës. Faqja nuk mbledh të dhëna karte.</li>
+  <li>Qeraja llogaritet me periudha 24-orëshe, duke filluar nga ora e marrjes. Çdo periudhë e
+    nisur llogaritet ditë e plotë, por 59 minutat e para pas orës së marrjes nuk e nisin ditën e
+    re. Shembull: marrje në 10:00 dhe kthim të nesërmen deri në 10:59 = 1 ditë.</li>
+  <li>Totali përbëhet nga:
+    <ul>
+      <li>çmimi ditor i autoveturës, shumëzuar me numrin e ditëve;</li>
+      {% if discount.active %}<li>zbritja {{ discount.percent }}% për qera {{ discount.min_days }} ditë e lart, e cila
+        zbatohet vetëm mbi çmimin e ditëve;</li>{% endif %}
+      <li>tarifa e pikës së marrjes dhe e pikës së kthimit, nëse ka (kur pika është e njëjta,
+        paguhet një herë);</li>
+      <li>shërbimet shtesë të zgjedhura, që paguhen për ditë ose një herë për rezervim, sipas
+        shërbimit.</li>
+    </ul>
+  </li>
+  <li>Çmimet ngrihen në momentin e rezervimit: totali nuk ndryshon edhe nëse ndryshojnë më vonë
+    çmimet tona. Ai ndryshon vetëm nëse ndryshoni datat ose autoveturën (pika 6), ose nga tarifat
+    në kthim (pika 5).</li>
+  <li>Pagesa bëhet në marrjen e autoveturës. Faqja nuk kërkon dhe nuk ruan të dhëna karte.</li>
 </ul>
 
 <h2>4. Depozita</h2>
-<p>Në marrje mbahet një depozitë sipas autoveturës (shihet te faqja e saj). Ajo kthehet pas
-kthimit, pasi zbriten tarifat e mundshme të mëposhtme.</p>
+<p>Në marrje mbahet një depozitë, shuma e së cilës varet nga autovetura dhe shihet te faqja e
+saj dhe në rezervim. Ajo ju kthehet pas kthimit të autoveturës, pasi zbriten tarifat e pikës 5
+dhe dëmet që, sipas kontratës, i mbulon shoferi.</p>
 
-<h2>5. Kthimi, karburanti dhe kilometrat</h2>
+<h2>5. Marrja dhe kthimi</h2>
 <ul>
-  <li>Toleranca për kthimin është 59 minuta. Pas saj, çdo ditë e nisur vonese faturohet me çmimin ditor të autoveturës.</li>
-  <li>Autovetura kthehet me të njëjtin nivel karburanti si në marrje; karburanti që mungon faturohet sipas çmimit të rimbushjes së saj.</li>
-  <li>Kur autovetura ka kufi ditor kilometrash, kilometrat shtesë faturohen me çmimin e shënuar te faqja e saj.</li>
+  <li>Në marrje dhe në kthim shënohen kilometrat dhe niveli i karburantit. Mbi këto llogariten
+    tarifat e mëposhtme.</li>
+  <li><strong>Vonesa:</strong> toleranca për kthimin është 59 minuta. Pas saj, çdo periudhë
+    24-orëshe e nisur vonese faturohet me çmimin ditor të autoveturës, pa zbritje. Nëse e dini që
+    do të vonoheni, na njoftoni sa më shpejt: kur autovetura është e lirë, qeraja mund të
+    zgjatet.</li>
+  <li><strong>Karburanti:</strong> autovetura kthehet me të njëjtin nivel si në marrje. Pjesa që
+    mungon faturohet në përpjesëtim me çmimin e rimbushjes së plotë të asaj autoveture: p.sh.
+    nëse mungon një e katërta e rezervuarit, paguani një të katërtën e atij çmimi. Karburanti mbi nivelin e marrjes nuk rimbursohet.</li>
+  <li><strong>Kilometrat:</strong> kur autovetura ka kufi ditor, kufiri për gjithë qeranë është
+    kufiri ditor shumëzuar me ditët e qerasë. Kilometrat mbi të faturohen me çmimin e shënuar te
+    faqja e saj.</li>
+  <li><strong>Ndërrimi gjatë qerasë:</strong> nëse autovetura duhet ndërruar (p.sh. për një
+    defekt), ju japim një autoveturë tjetër të lirë dhe çmimi i rezervimit nuk ndryshon.
+    Karburanti llogaritet veç për secilën autoveturë.</li>
 </ul>
 
 <h2>6. Ndryshimi dhe anulimi</h2>
-<p>Ndryshimet e datave ose të autoveturës bëhen nga stafi, sipas disponueshmërisë; çmimi
-rillogaritet për datat e reja. Për anulim na njoftoni sa më shpejt: meqë pagesa bëhet në
-marrje, anulimi para marrjes s'ka kosto online.</p>
+<ul>
+  <li>Për ndryshime na kontaktoni me referencën e rezervimit. Ndryshimet i bën stafi ynë, sipas
+    disponueshmërisë.</li>
+  <li><strong>Datat:</strong> totali rillogaritet për datat e reja me çmimet dhe zbritjen e
+    rezervimit tuaj, jo me ato të ditës së ndryshimit. Pasi autovetura është marrë, mund të
+    ndryshohet vetëm data e kthimit.</li>
+  <li><strong>Autovetura:</strong> para marrjes mund të kaloni në një autoveturë tjetër të lirë;
+    totali dhe depozita mund të ndryshojnë sipas çmimit të saj.</li>
+  <li><strong>Anulimi:</strong> na njoftoni sa më shpejt. Meqë pagesa bëhet në marrje, anulimi
+    para marrjes nuk ka kosto dhe s'ka asgjë për të rimbursuar. Nëse rezervimin e anulojmë ne, ju
+    njoftojmë me email.</li>
+</ul>
 
 <h2>7. Përgjegjësia gjatë qerasë</h2>
 <p>Gjatë qerasë shoferi përgjigjet për përdorimin e autoveturës sipas ligjit dhe kontratës,
