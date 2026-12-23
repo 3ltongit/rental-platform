@@ -72,7 +72,7 @@ async def test_faq_and_terms_in_english(site: AsyncClient) -> None:
 async def test_terms_page(site: AsyncClient) -> None:
     html = (await site.get("/kushtet-e-qerase")).text
     assert "<h1>Kushtet e qerasë</h1>" in html
-    assert "Toleranca për kthimin është 59 minuta" in html
+    assert "toleranca për kthimin është 59 minuta" in html
 
 
 def test_social_links_must_be_https() -> None:

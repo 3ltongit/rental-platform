@@ -1,51 +1,103 @@
-{#- Rental terms (English). General template that follows the configuration: have it reviewed
-    by a lawyer and, if needed, replace it with branding/templates/pages/terms.en.html. -#}
+{#- Rental terms (English). General template that follows the configuration and how the system
+    works (bookings/pricing.py, service.py, admin.py): have it reviewed by a lawyer and, if
+    needed, replace it with branding/templates/pages/terms.en.html. -#}
 {% set title = "Rental terms" %}
-{% set updated = "Last updated: 20 December 2026" %}
-{% set intro = "These terms apply to every booking with " ~ company_name ~ ". A rental agreement is also signed before you pick up the car." %}
+{% set updated = "Last updated: 23 December 2026" %}
+{% set intro = "These terms apply to every booking with " ~ company_name ~ ", whether made online, by phone or at our office. A rental agreement is also signed before you pick up the car." %}
 {% set body %}
-<h2>1. Booking and confirmation</h2>
-<ul>
-  <li>An online booking is a request: it becomes valid once our staff confirm it by email.</li>
-  {% if rental_rules.pending_expiry_hours %}<li>Bookings not confirmed within {{ rental_rules.pending_expiry_hours }} hours are cancelled automatically.</li>{% endif %}
-  <li>Online bookings are accepted for up to {{ rental_rules.max_rental_days }} days and up to {{ rental_rules.max_advance_days }} days in advance; for longer, contact our office.</li>
-</ul>
+<h2>1. How booking works</h2>
+<ol>
+  <li>Choose the dates and times, the car, the pick-up and return locations and any extras.
+    The total price is shown before you send the booking.</li>
+  <li>Once you send it, you receive an email with your booking reference. Please keep it: you
+    will need it for any question or change.</li>
+  <li>An online booking is a request. It becomes valid once our staff confirm it and notify you
+    by email.{% if rental_rules.pending_expiry_hours %} If it is not confirmed
+    within {{ rental_rules.pending_expiry_hours }} hours, it is cancelled automatically, the car
+    is released and we let you know by email.{% endif %}</li>
+  <li>At the agreed time you pick up the car, pay and leave the deposit (sections 3 and 4).</li>
+</ol>
+<p>Online bookings are accepted for rentals of up to {{ rental_rules.max_rental_days }} days,
+made up to {{ rental_rules.max_advance_days }} days in advance. For longer rentals or dates
+further ahead, please contact our office.</p>
 
 <h2>2. Driver and documents</h2>
 <ul>
-  <li>The driver must hold a valid driving licence and an ID document.</li>
-  <li>The minimum age and years of driving experience are set for each car and shown on its page; they are checked when booking and at pick-up.</li>
+  <li>The driver must hold a valid driving licence and an identity document (ID card or
+    passport), and must show them when picking up the car.</li>
+  <li>The minimum age and the minimum number of years since the licence was issued are set for
+    each car and shown on its page. They are calculated on the pick-up date and checked both when
+    booking and at pick-up. If they are not met, the car cannot be handed over.</li>
 </ul>
 
 <h2>3. Price and payment</h2>
 <ul>
-  <li>The price includes the daily rental, the pick-up location fee (if any) and the chosen extras. You see the total before booking, and it stays the same for the booked dates.</li>
-  {% if discount.active %}<li>Rentals of {{ discount.min_days }} days or more get a {{ discount.percent }}% discount.</li>{% endif %}
-  <li>Payment is made when you pick up the car. The website does not collect card details.</li>
+  <li>The rental is charged in 24-hour periods, starting from the pick-up time. Each started
+    period counts as a full day, but the first 59 minutes after the pick-up time do not start a
+    new day. Example: pick-up at 10:00 and return the next day by 10:59 = 1 day.</li>
+  <li>The total is made up of:
+    <ul>
+      <li>the car's daily price multiplied by the number of days;</li>
+      {% if discount.active %}<li>a {{ discount.percent }}% discount on rentals of {{ discount.min_days }} days or more,
+        applied to the daily price only;</li>{% endif %}
+      <li>the pick-up and return location fees, if any (charged once when both are the same
+        location);</li>
+      <li>the extras you choose, charged per day or once per booking, depending on the extra.</li>
+    </ul>
+  </li>
+  <li>Prices are fixed when you book: your total does not change even if our prices change
+    later. It changes only if you change the dates or the car (section 6), or through the charges
+    on return (section 5).</li>
+  <li>Payment is made when you pick up the car. The website neither asks for nor stores card
+    details.</li>
 </ul>
 
 <h2>4. Deposit</h2>
-<p>A deposit is taken at pick-up depending on the car (shown on its page). It is returned after
-the car comes back, minus any of the charges below.</p>
+<p>A deposit is taken at pick-up. Its amount depends on the car and is shown on the car's page
+and in your booking. It is returned after the car comes back, minus the charges in section 5
+and any damage that the driver covers under the rental agreement.</p>
 
-<h2>5. Return, fuel and mileage</h2>
+<h2>5. Pick-up and return</h2>
 <ul>
-  <li>The return grace period is 59 minutes. After that, each started day of delay is charged at the car's daily price.</li>
-  <li>The car is returned with the same fuel level as at pick-up; missing fuel is charged at its refuelling price.</li>
-  <li>When a car has a daily mileage limit, extra kilometres are charged at the price shown on its page.</li>
+  <li>The mileage and fuel level are recorded at pick-up and on return. The charges below are
+    based on them.</li>
+  <li><strong>Late return:</strong> the grace period for returning the car is 59 minutes. After
+    that, each started 24-hour period of delay is charged at the car's daily price, without any
+    discount. If you know you will be late, let us know as soon as possible: if the car is free,
+    the rental can be extended.</li>
+  <li><strong>Fuel:</strong> the car must be returned with the same fuel level as at pick-up.
+    Missing fuel is charged in proportion to the car's full-tank refuelling price: for example,
+    if a quarter of the tank is missing, you pay a quarter of that price. Fuel above the pick-up
+    level is not refunded.</li>
+  <li><strong>Mileage:</strong> when a car has a daily limit, the limit for the whole rental is
+    the daily limit multiplied by the number of rental days. Kilometres above it are charged at
+    the price shown on the car's page.</li>
+  <li><strong>Replacement during the rental:</strong> if the car has to be replaced (e.g.
+    because of a fault), we give you another available car and the booking price stays the same.
+    Fuel is calculated separately for each car.</li>
 </ul>
 
 <h2>6. Changes and cancellation</h2>
-<p>Changes to dates or to the car are made by our staff, subject to availability; the price is
-recalculated for the new dates. To cancel, let us know as soon as possible: as payment is made
-at pick-up, cancelling before pick-up costs nothing online.</p>
+<ul>
+  <li>To make a change, contact us with your booking reference. Changes are made by our staff,
+    subject to availability.</li>
+  <li><strong>Dates:</strong> the total is recalculated for the new dates using the prices and
+    discount of your booking, not those on the day of the change. Once the car has been picked
+    up, only the return date can be changed.</li>
+  <li><strong>Car:</strong> before pick-up you can switch to another available car; the total
+    and the deposit may change according to its price.</li>
+  <li><strong>Cancellation:</strong> let us know as soon as possible. As payment is made at
+    pick-up, cancelling before pick-up costs nothing and there is nothing to refund. If we have to
+    cancel your booking, we will notify you by email.</li>
+</ul>
 
 <h2>7. Responsibility during the rental</h2>
-<p>During the rental the driver is responsible for using the car in line with the law and the
-agreement, including traffic fines. Damage and accidents must be reported to us immediately.</p>
+<p>During the rental, the driver is responsible for using the car in line with the law and the
+rental agreement, including any traffic fines. Damage and accidents must be reported to us
+immediately.</p>
 
 <h2>8. Contact</h2>
-<p>For any question: <a href="{{ url('/kontakt') }}">our contact page</a>{% if contact.phone %} or
-<a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}. Personal data is processed
-under our <a href="{{ url('/privatesia') }}">privacy policy</a>.</p>
+<p>For any question, see <a href="{{ url('/kontakt') }}">our contact page</a>{% if contact.phone %} or
+call <a href="{{ contact.phone_href }}">{{ contact.phone }}</a>{% endif %}. Personal data is
+processed in accordance with our <a href="{{ url('/privatesia') }}">privacy policy</a>.</p>
 {% endset %}

@@ -1,15 +1,16 @@
-{#- Shabllon i përgjithshëm. Kontrollojeni me një jurist para përdorimit dhe, nëse duhet,
-    zëvendësojeni me branding/templates/privacy/policy.sq.html për këtë klient. -#}
+{#- Shabllon i përgjithshëm që ndjek konfigurimin dhe mënyrën si punon sistemi (rezervimi,
+    bookings/retention.py, core/ratelimit.py). Kontrollojeni me një jurist para përdorimit dhe,
+    nëse duhet, zëvendësojeni me branding/templates/privacy/policy.sq.html për këtë klient. -#}
 {%- set days = privacy.retention_days -%}
 {%- macro period(n) -%}
 {%- if n % 365 == 0 %}{{ n // 365 }} {{ "vit" if n == 365 else "vjet" }}{% else %}{{ n }} ditë{% endif -%}
 {%- endmacro -%}
 <h1>Politika e privatësisë</h1>
-<p class="muted">Përditësuar më 20 dhjetor 2026</p>
+<p class="muted">Përditësuar më 23 dhjetor 2026</p>
 
 <p>Kjo politikë shpjegon cilat të dhëna personale mbledh <strong>{{ privacy.controller }}</strong>
-(“ne”) kur përdorni këtë faqe dhe rezervoni një autoveturë, pse i mbledhim, sa kohë i ruajmë dhe
-cilat janë të drejtat tuaja.</p>
+(“ne”) kur përdorni këtë faqe dhe rezervoni një autoveturë, pse i mbledhim, me kë i ndajmë, sa
+kohë i ruajmë dhe cilat janë të drejtat tuaja.</p>
 
 <h2>1. Kush i përpunon të dhënat</h2>
 <p>Kontrolluesi i të dhënave është {{ privacy.controller }}{% if contact.address %}, {{ contact.address }}{% endif %}.
@@ -20,59 +21,79 @@ cilat janë të drejtat tuaja.</p>
 
 <h2>2. Cilat të dhëna mbledhim</h2>
 <ul>
-  <li><strong>Kontakti:</strong> emri, emaili dhe numri i telefonit.</li>
-  <li><strong>Shoferi:</strong> datëlindja, numri dhe data e lëshimit të patentës, për të
-    kontrolluar moshën dhe përvojën e kërkuar për qeranë.</li>
-  <li><strong>Rezervimi:</strong> autovetura, datat, pikat e marrjes dhe dorëzimit, shërbimet
-    shtesë, numri i fluturimit dhe shënimet që na shkruani (opsionale).</li>
-  <li><strong>Gjatë qerasë:</strong> kilometrat, karburanti dhe tarifat në dorëzim dhe kthim.</li>
-  <li><strong>Të dhëna teknike:</strong> adresa IP, që përdoret për sigurinë e faqes dhe për
-    të kufizuar rezervimet automatike (spam). Ajo nuk ruhet bashkë me rezervimin; regjistrat
-    teknikë të serverit fshihen automatikisht pas një kohe të shkurtër.</li>
+  <li><strong>Kontakti:</strong> emri, emaili, numri i telefonit dhe gjuha në të cilën ju
+    dërgojmë emailet.</li>
+  <li><strong>Shoferi:</strong> emri, datëlindja, numri i patentës dhe data e lëshimit të saj
+    (si dhe shteti i lëshimit, kur na e jepni), për të kontrolluar moshën dhe vjetërsinë e
+    patentës që kërkon autovetura.</li>
+  <li><strong>Rezervimi:</strong> referenca, autovetura, datat dhe orët, pikat e marrjes dhe të
+    kthimit, shërbimet shtesë, çmimi, numri i fluturimit dhe shënimet që na shkruani (dy të
+    fundit janë opsionale).</li>
+  <li><strong>Gjatë qerasë:</strong> ora e marrjes dhe e kthimit, kilometrat, niveli i
+    karburantit, ndërrimi i autoveturës (nëse ndodh) dhe tarifat në kthim.</li>
+  <li><strong>Historiku i rezervimit:</strong> emailet që ju dërgojmë për rezervimin, veprimet e
+    stafit (p.sh. konfirmimi, ndryshimi i datave) dhe shënimet e brendshme të stafit.</li>
+  <li><strong>Të dhëna teknike:</strong> adresa IP, që përdoret për sigurinë e faqes dhe për të
+    kufizuar rezervimet automatike (spam). Për këtë qëllim mbahet vetëm në memorien e serverit
+    për një orë dhe nuk ruhet bashkë me rezervimin. Regjistrat teknikë të serverit fshihen
+    automatikisht pas një kohe të shkurtër.</li>
 </ul>
-<p>Mos na dërgoni të dhëna të ndjeshme (p.sh. shëndetësore) te shënimet: nuk na duhen.</p>
+<p>Nëse na jepni të dhënat e një shoferi tjetër, sigurohuni që ai/ajo është në dijeni. Mos na
+dërgoni të dhëna të ndjeshme (p.sh. shëndetësore) te shënimet: nuk na duhen.</p>
 
 <h2>3. Pse i përdorim dhe mbi çfarë baze</h2>
 <ul>
   <li><strong>Për rezervimin dhe kontratën e qerasë</strong> (përmbushja e kontratës):
-    regjistrimi dhe konfirmimi i rezervimit, emailet për statusin e tij, kontrolli i patentës,
-    dorëzimi dhe kthimi i autoveturës.</li>
+    regjistrimi dhe konfirmimi i rezervimit, emailet për gjendjen e tij (i regjistruar, i
+    konfirmuar, i anuluar), kontrolli i moshës dhe i patentës, dorëzimi dhe kthimi i autoveturës,
+    si dhe llogaritja e tarifave.</li>
   <li><strong>Për detyrimet ligjore:</strong> kontabiliteti dhe tatimet, si dhe kërkesat e
     autoriteteve kur ligji na detyron.</li>
-  <li><strong>Për interes të ligjshëm:</strong> siguria e faqes, parandalimi i abuzimeve dhe
-    mbrojtja e të drejtave tona në rast mosmarrëveshjeje.</li>
+  <li><strong>Për interes të ligjshëm:</strong> siguria e faqes, parandalimi i abuzimeve,
+    refuzimi i shërbimit për klientët që kanë shkelur kushtet (pika 5) dhe mbrojtja e të drejtave
+    tona në rast mosmarrëveshjeje.</li>
 </ul>
-<p>Nuk i shesim të dhënat tuaja dhe nuk ju dërgojmë reklama me email.</p>
+<p>Nuk i shesim të dhënat tuaja, nuk ju dërgojmë reklama me email dhe nuk marrim vendime
+automatike për ju: çdo rezervim e shqyrton dhe e konfirmon stafi ynë.</p>
 
 <h2>4. Kush i merr të dhënat</h2>
-<p>Vetëm stafi ynë me llogari personale i sheh rezervimet. Përdorim ofrues që përpunojnë të
-dhëna në emrin tonë dhe sipas udhëzimeve tona: <strong>ofruesin e serverit</strong> ku ndodhet
-faqja dhe <strong>ofruesin e emaileve</strong> që dërgon njoftimet e rezervimit. Pagesa bëhet
-në marrjen e autoveturës; faqja nuk mbledh të dhëna karte. Të dhënat u jepen autoriteteve vetëm
-kur ligji e kërkon.</p>
+<ul>
+  <li><strong>Stafi ynë:</strong> vetëm punonjësit me llogari personale i shohin rezervimet. Kur
+    vjen një rezervim i ri, stafi njoftohet me email.</li>
+  <li><strong>Ofruesit tanë:</strong> <strong>ofruesi i serverit</strong> ku ndodhet faqja dhe
+    <strong>ofruesi i emaileve</strong> që dërgon njoftimet. Ata i përpunojnë të dhënat në emrin
+    tonë dhe sipas udhëzimeve tona.</li>
+  {% if contact.whatsapp %}<li><strong>WhatsApp:</strong> nëse na shkruani në WhatsApp, biseda
+    kalon përmes këtij shërbimi dhe përpunohet edhe sipas kushteve të tij.</li>{% endif %}
+  <li><strong>Autoritetet:</strong> vetëm kur ligji e kërkon.</li>
+</ul>
+<p>Pagesa bëhet në marrjen e autoveturës; faqja nuk mbledh të dhëna karte.</p>
 
 <h2>5. Sa kohë i ruajmë</h2>
 {% if days %}
-<p>Të dhënat që ju identifikojnë (emri, kontakti, të dhënat e shoferit dhe shënimet)
+<p>Të dhënat që ju identifikojnë (emri, kontakti, të dhënat e shoferit, shënimet dhe emailet)
 fshihen automatikisht
 <strong>{{ period(days) }}</strong>
-pas përfundimit ose anulimit të qerasë. Mbeten vetëm të dhënat pa emër (datat, autovetura,
-çmimi) për kontabilitetin dhe statistikat.</p>
+pas përfundimit të qerasë (kthimit të autoveturës) ose anulimit të rezervimit. Mbeten vetëm të
+dhënat pa emër (datat, autovetura, çmimi), për kontabilitetin dhe statistikat. Profili juaj si
+klient fshihet kur nuk ka më asnjë rezervim me të dhënat tuaja.</p>
 {% if privacy.blacklist_days %}
 <p>Përjashtim: nëse kemi refuzuar shërbimin për një klient për shkak të një shkeljeje
 (p.sh. dëmtim i autoveturës ose mospagesë), ruajmë emrin, emailin dhe arsyen deri në
 <strong>{{ period(privacy.blacklist_days) }}</strong> nga qeraja e fundit, për të mbrojtur
-interesin tonë të ligjshëm. Pas këtij afati edhe këto të dhëna fshihen.</p>
+interesin tonë të ligjshëm. Pas këtij afati fshihen edhe këto të dhëna.</p>
 {% endif %}
 {% else %}
 <p>I ruajmë të dhënat për aq kohë sa nevojiten për rezervimin dhe sa kërkojnë detyrimet tona
 ligjore (p.sh. kontabiliteti), pastaj i fshijmë ose i anonimizojmë.</p>
 {% endif %}
-<p>Kopjet rezervë (backup) të sistemit fshihen automatikisht pas disa javësh.</p>
+<p>Rezervimet e hapura (në pritje, të konfirmuara ose në qera) nuk fshihen. Kopjet rezervë
+(backup) të sistemit fshihen automatikisht pas disa javësh.</p>
 
 <h2>6. Siguria</h2>
 <p>Faqja përdor lidhje të enkriptuar (HTTPS). Aksesi në rezervime kërkon llogari personale të
-stafit me fjalëkalim të fortë, dhe kopjet rezervë jashtë serverit ruhen të enkriptuara.</p>
+stafit me fjalëkalim të fortë, çdo veprim mbi një rezervim regjistrohet në historikun e tij dhe
+kopjet rezervë jashtë serverit ruhen të enkriptuara.</p>
 
 <h2 id="cookies">7. Cookies</h2>
 <p>Cookies janë skedarë të vegjël që faqja ruan në shfletuesin tuaj.</p>
@@ -93,15 +114,18 @@ stafit me fjalëkalim të fortë, dhe kopjet rezervë jashtë serverit ruhen të
 
 <h2>8. Të drejtat tuaja</h2>
 <p>Keni të drejtë të kërkoni <strong>aksesin</strong> në të dhënat tuaja, <strong>korrigjimin</strong>
-ose <strong>fshirjen</strong> e tyre, <strong>kufizimin</strong> e përpunimit, të
-<strong>kundërshtoni</strong> përpunimin mbi bazë interesi të ligjshëm dhe t’i merrni të dhënat në
-një format të lexueshëm (<strong>transferueshmëria</strong>). Ku përpunimi bazohet në pëlqim, mund ta
-tërhiqni atë në çdo kohë. Disa të dhëna mund t’i mbajmë kur ligji na detyron (p.sh. kontabiliteti).</p>
-<p>Përgjigjemi brenda 30 ditëve. Nëse mendoni se të drejtat tuaja janë shkelur, mund të ankoheni
+ose <strong>fshirjen</strong> e tyre dhe <strong>kufizimin</strong> e përpunimit. Keni gjithashtu
+të drejtë të <strong>kundërshtoni</strong> përpunimin që bëhet mbi bazë interesi të ligjshëm dhe
+t’i merrni të dhënat në një format të lexueshëm nga kompjuteri (<strong>transferueshmëria</strong>).
+Kur përpunimi bazohet në pëlqim, mund ta tërhiqni atë në çdo kohë. Disa të dhëna mund t’i mbajmë
+kur ligji na detyron (p.sh. kontabiliteti).</p>
+<p>Për t’i ushtruar këto të drejta, na kontaktoni (pika 1), mundësisht nga emaili me të cilin
+keni rezervuar dhe me referencën e rezervimit: kështu verifikojmë që kërkesa vjen nga ju.
+Përgjigjemi brenda 30 ditëve. Nëse mendoni se të drejtat tuaja janë shkelur, mund të ankoheni
 te Komisioneri për të Drejtën e Informimit dhe Mbrojtjen e të Dhënave Personale
 (<a href="https://www.idp.al" target="_blank" rel="noopener">idp.al</a>) ose, nëse jetoni në BE,
 tek autoriteti mbikëqyrës i vendit tuaj.</p>
 
 <h2>9. Ndryshimet</h2>
-<p>Nëse e ndryshojmë këtë politikë, data në krye përditësohet. Për ndryshime të rëndësishme
-ju njoftojmë në faqe.</p>
+<p>Nëse e ndryshojmë këtë politikë, përditësojmë datën në krye të saj. Për ndryshime të
+rëndësishme ju njoftojmë në faqe.</p>
