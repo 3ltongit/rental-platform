@@ -18,7 +18,10 @@
   --color-primary: #0e4d64;      /* blu deti: butonat, lidhjet */
   --color-on-primary: #ffffff;
   --color-accent: #f6a04d;       /* portokalli i perëndimit: theksi i kopertinës */
-  --color-bg: #fbf8f3;           /* rërë e çelët */
+  --color-bg: #ece6db;           /* rërë e butë: më pak shkëlqim se e bardha, kartat dallojnë */
+  --color-header: #e3dbcd;       /* koka: një ton më e errët se sfondi */
+  --color-border: #d6ccbc;       /* vijat: të dukshme mbi sfondin e ri */
+  --color-muted: #555a65;        /* teksti dytësor: 5:1 edhe mbi kokë (WCAG AA) */
   --font-family: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Outfit", "Manrope", system-ui, sans-serif;
 }

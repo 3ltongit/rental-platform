@@ -6,6 +6,7 @@
   --color-on-primary: #ffffff;  /* teksti mbi butonat në ngjyrën kryesore */
   --color-bg: #faf8f5;
   --color-surface: #ffffff;
+  --color-header: var(--color-surface);  /* koka e faqes dhe menuja e saj në telefon */
   --color-text: #2b2f36;
   --color-muted: #5f6470;  /* 5.6:1 mbi sfond (WCAG AA); #6f7480 ishte 4.4:1 */
   --color-border: #ece8e2;
@@ -351,7 +352,7 @@ input[aria-invalid="true"] { border-color: #d9534f; box-shadow: 0 0 0 4px rgb(21
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 1rem;
   padding: .7rem clamp(1rem, 4vw, 2.5rem);
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  background: color-mix(in srgb, var(--color-header) 90%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--color-border);
 }
@@ -393,7 +394,7 @@ button.menu-toggle:hover { background: var(--primary-soft); transform: none; }
     display: none; position: absolute; top: 100%; left: 0; right: 0;
     flex-direction: column; align-items: stretch; gap: .15rem;
     padding: .75rem clamp(1rem, 4vw, 2.5rem) 1rem;
-    background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+    background: var(--color-header); border-bottom: 1px solid var(--color-border);
     box-shadow: 0 18px 30px rgb(31 27 22 / .10);
   }
   .has-menu .site-header.menu-open .site-nav { display: flex; }
@@ -619,7 +620,7 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
   color: var(--color-text);
   background:
     radial-gradient(55% 75% at 88% 45%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--primary-softer), var(--color-bg));
+    linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 4%, var(--color-bg)), var(--color-bg));
   border-bottom: 1px solid var(--color-border);
 }
 .cover-light .cover-inner {
