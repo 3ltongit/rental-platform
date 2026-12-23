@@ -5,16 +5,18 @@
 {% set has_airport = locations | selectattr("kind.value", "equalto", "airport") | list %}
 
 {# ---------------------------------------------------------------- Hero #}
-<section class="cover">
-  <div class="cover-bg" aria-hidden="true">
-    {% if cover_url %}<img src="{{ cover_url }}" alt="" fetchpriority="high">
-    {% else %}{% include "partials/cover_art.html" %}{% endif %}
-  </div>
+{#- Me foto të klientit (branding/static/cover.*): titulli i bardhë mbi foto. Pa të: kopertinë e
+    çelët, me autoveturën më të lirë që ka foto djathtas (produkti dhe çmimi që në pamjen e parë). -#}
+{% set hero_car = None if cover_url else featured | selectattr("images") | first %}
+<section class="cover{% if not cover_url %} cover-light{% endif %}">
+  {% if cover_url %}
+  <div class="cover-bg" aria-hidden="true"><img src="{{ cover_url }}" alt="" fetchpriority="high"></div>
+  {% endif %}
   <div class="cover-inner">
     <div class="hero-home">
       <h1>{{ _("Autovetura me qera,") }} <span class="accent">{{ _("gati kur ju duhet.") }}</span></h1>
       <p class="lead">{{ _(tagline) }}</p>
-      {# Shirit horizontal (desktop): skena (dielli, rruga, makina) mbetet e dukshme djathtas. #}
+      {# Shirit horizontal mbi foto; kartë me dy fusha te kopertina e çelët (shih app.css). #}
       <form class="hero-search" action="{{ url('/makinat') }}" method="get" aria-label="{{ _('Gjeni autoveturën tuaj') }}">
         <label class="hero-field">
           <span>{{ icon("calendar") }} {{ _("Marrja") }}</span>
@@ -35,6 +37,17 @@
       </ul>
       {% endif %}
     </div>
+    {% if hero_car %}
+    {% set photo = hero_car.images[0] %}
+    <a class="hero-car" href="{{ url('/makinat/' ~ hero_car.slug) }}?nga={{ period.nga | urlencode }}&deri={{ period.deri | urlencode }}">
+      <img src="/media/{{ photo.path }}" alt="{{ hero_car.brand }} {{ hero_car.model }}" width="{{ photo.width }}" height="{{ photo.height }}" fetchpriority="high">
+      <span class="hero-car-tag">
+        <span><strong>{{ hero_car.brand }} {{ hero_car.model }}</strong>
+        <small>{{ _("nga {price} në ditë", price=hero_car.daily_price ~ " " ~ currency) }}</small></span>
+        {{ icon("arrow-right") }}
+      </span>
+    </a>
+    {% endif %}
   </div>
 </section>
 
