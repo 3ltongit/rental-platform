@@ -562,13 +562,10 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
   color: #fff;
 }
 .cover-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #120f1c; }
-.cover-bg img, .cover-bg .cover-art { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Hije majtas, që titulli të lexohet mbi çdo foto (dhe mbi ilustrim, më e lehtë). */
+.cover-bg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Hije majtas, që titulli të lexohet mbi çdo foto. */
 .cover-bg::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgb(10 8 18 / .55) 0%, rgb(10 8 18 / .25) 45%, transparent 70%);
-}
-.cover-bg:has(img)::after {
   background: linear-gradient(90deg, rgb(10 8 18 / .8) 0%, rgb(10 8 18 / .5) 55%, rgb(10 8 18 / .15) 100%);
 }
 .cover-inner {
@@ -577,7 +574,7 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
   padding: clamp(3rem, 7vw, 5.5rem) clamp(1rem, 4vw, 2.5rem) clamp(4rem, 9vw, 7rem);
 }
 .cover h1 { color: #fff; text-shadow: 0 2px 30px rgb(0 0 0 / .3); }
-/* Fjalët e theksuara: ngjyra e klientit, e ndriçuar që të dalë mbi qiellin e errët. */
+/* Fjalët e theksuara: ngjyra e klientit, e ndriçuar që të dalë mbi foton e errët. */
 /* --color-accent (opsionale te theme.css): ngjyra e dytë e markës, p.sh. portokalli. */
 .cover .accent { color: var(--color-accent, color-mix(in srgb, var(--color-primary) 40%, #ffe2bd)); }
 .cover .lead { color: rgb(255 255 255 / .85); }
@@ -606,10 +603,9 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
 .cover .trust li { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .22); color: #fff; backdrop-filter: blur(8px); }
 .cover .trust .icon { color: color-mix(in srgb, var(--color-primary) 35%, #ffe2bd); }
 
-/* Lëvizje e lehtë: drita e perëndimit "merr frymë", dritat e makinës ndriçojnë. */
+/* Lëvizje e lehtë: teksti dhe autovetura shfaqen butësisht. */
 @media (prefers-reduced-motion: no-preference) {
-  .cover-glow { animation: cover-glow 7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-  @keyframes cover-glow { from { opacity: .85; transform: scale(1); } to { opacity: 1; transform: scale(1.05); } }
+  .hero-car { animation: cover-in .8s var(--ease-out) .1s both; }
   .hero-home > * { animation: cover-in .7s var(--ease-out) both; }
   .hero-home > :nth-child(2) { animation-delay: .06s; }
   .hero-home > :nth-child(3) { animation-delay: .12s; }
@@ -617,14 +613,61 @@ body { overflow-x: clip; }  /* kopertina 100vw s'krijon shirit horizontal */
   @keyframes cover-in { from { opacity: 0; transform: translateY(12px); } }
 }
 
-/* Tablet dhe celular: fushat njëra nën tjetrën (kutia s'mbulon diellin); poshtë mbetet
-   hapësirë për rrugën dhe makinën. */
+/* Kopertina e çelët (pa foto të klientit): sfond i qetë me ngjyrën e markës, tekst i errët dhe
+   autovetura më e lirë djathtas, me emrin dhe çmimin. Kërkimi: kartë me dy fusha dhe butonin poshtë. */
+.cover-light {
+  color: var(--color-text);
+  background:
+    radial-gradient(55% 75% at 88% 45%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--primary-softer), var(--color-bg));
+  border-bottom: 1px solid var(--color-border);
+}
+.cover-light .cover-inner {
+  min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: center; gap: clamp(2rem, 5vw, 4.5rem); padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+.cover-light h1 { color: var(--color-text); text-shadow: none; font-size: clamp(2.1rem, 1.3rem + 2.6vw, 3.35rem); max-width: none; }
+.cover-light .accent { display: block; color: var(--primary-ink); }
+.cover-light .lead, .cover-light .hero-note { color: var(--color-muted); }
+.cover-light .hero-search {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .25rem; max-width: 560px; padding: .5rem;
+  box-shadow: var(--shadow-lift); border: 1px solid var(--color-border);
+}
+.cover-light .hero-search button { grid-column: 1 / -1; justify-content: center; padding-block: .9rem; margin-top: .25rem; }
+.cover-light .trust li { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); backdrop-filter: none; }
+.cover-light .trust .icon { color: var(--primary-ink); }
+
+.hero-car {
+  position: relative; display: block; border-radius: calc(var(--radius) * 1.5); overflow: hidden;
+  aspect-ratio: 4 / 3.4; box-shadow: var(--shadow-lift); background: var(--primary-soft); color: var(--color-text);
+  text-decoration: none;
+}
+.hero-car img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease-out); }
+.hero-car:hover img { transform: scale(1.03); }
+.hero-car-tag {
+  position: absolute; left: 1rem; right: 1rem; bottom: 1rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .8rem 1rem .8rem 1.1rem; border-radius: var(--radius);
+  background: rgb(255 255 255 / .92); backdrop-filter: blur(10px); box-shadow: var(--shadow);
+}
+.hero-car-tag strong { display: block; font-size: 1.05rem; }
+.hero-car-tag small { color: var(--color-muted); font-size: .9rem; }
+.hero-car-tag .icon {
+  flex: none; width: 2.4rem; height: 2.4rem; padding: .6rem; border-radius: 999px;
+  background: var(--color-primary); color: var(--color-on-primary, #fff); transition: transform .2s var(--ease-out);
+}
+.hero-car:hover .hero-car-tag .icon { transform: translateX(3px); }
+
+/* Tablet dhe celular: fushat njëra nën tjetrën. */
 @media (max-width: 1023px) {
   .cover-inner { min-height: 0; align-items: flex-start; padding-top: clamp(2.25rem, 6vw, 4rem); padding-bottom: 11rem; }
   .hero-search { grid-template-columns: minmax(0, 1fr); gap: .25rem; padding: .5rem; max-width: 520px; }
   .hero-field + .hero-field::before { left: 1rem; right: 1rem; top: 0; bottom: auto; border-left: 0; border-top: 1px solid var(--color-border); }
   .hero-search button { padding-block: .9rem; margin-top: .25rem; }
   .hero-note { margin-left: .25rem; }
+  .cover-light .cover-inner { grid-template-columns: minmax(0, 1fr); padding-bottom: clamp(2.5rem, 6vw, 4rem); }
+  .cover-light .hero-search { grid-template-columns: minmax(0, 1fr); }
+  .hero-car { aspect-ratio: 16 / 10; max-width: 560px; }
 }
 
 /* ------------------------------------------------------------ Privatësia dhe cookies */
